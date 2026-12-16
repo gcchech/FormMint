@@ -1,0 +1,60 @@
+{
+  "manifest_version": 3,
+  "name": "FormMint - 合成表单填充器",
+  "short_name": "FormMint",
+  "version": "0.1.0",
+  "description": "为开发、测试与演示场景快速生成并填入合成表单数据，纯本地运行，优先兼容 Vue 表单。",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "FormMint：打开合成数据面板",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "permissions": ["storage", "activeTab", "scripting"],
+  "commands": {
+    "open-picker": {
+      "suggested_key": { "default": "Alt+S" },
+      "description": "在当前输入框旁打开合成数据面板"
+    },
+    "fill-mobile": {
+      "suggested_key": { "default": "Alt+1" },
+      "description": "直接填入手机号"
+    },
+    "fill-email": {
+      "suggested_key": { "default": "Alt+2" },
+      "description": "直接填入邮箱"
+    },
+    "fill-id-card": {
+      "suggested_key": { "default": "Alt+3" },
+      "description": "直接填入身份证号"
+    },
+    "fill-name": {
+      "description": "直接填入姓名"
+    },
+    "fill-address": {
+      "description": "直接填入详细地址"
+    },
+    "fill-credit-code": {
+      "description": "直接填入统一社会信用代码"
+    },
+    "fill-landline": {
+      "description": "直接填入座机号"
+    }
+  }
+}

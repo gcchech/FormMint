@@ -1,0 +1,256 @@
+import {
+  COMMAND_DEFS,
+  KIND_META,
+  KIND_ORDER,
+  isDataMode,
+  type DataMode,
+  type FieldKind,
+} from '../shared/kinds';
+import { parseDomainList, type Settings } from '../shared/settings';
+import { loadSettings, saveSettings } from '../shared/storage';
+
+const modeCards = Array.from(document.querySelectorAll<HTMLElement>('.mode-card'));
+const modeInputs = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="mode"]'));
+const kindGrid = document.getElementById('kind-grid') as HTMLDivElement;
+const kindError = document.getElementById('kind-error') as HTMLParagraphElement;
+const domainInput = document.getElementById('disabled-domains') as HTMLTextAreaElement;
+const shortcutList = document.getElementById('shortcut-list') as HTMLDivElement;
+const shortcutsButton = document.getElementById('open-shortcuts') as HTMLButtonElement;
+const saveStatus = document.getElementById('save-status') as HTMLDivElement;
+const versionLabel = document.getElementById('version') as HTMLSpanElement;
+
+let settings: Settings = {
+  defaultMode: 'realistic',
+  enabledKinds: [...KIND_ORDER],
+  disabledDomains: [],
+};
+
+let saveSeq = 0;
+let saveQueue: Promise<void> = Promise.resolve();
+let statusTimer: number | null = null;
+let domainTimer: number | null = null;
+
+function setStatus(text: string, tone: 'saving' | 'ok' | 'error'): void {
+  if (statusTimer !== null) {
+    window.clearTimeout(statusTimer);
+    statusTimer = null;
+  }
+  saveStatus.textContent = text;
+  saveStatus.dataset.tone = tone;
+  saveStatus.classList.add('is-visible');
+  if (tone !== 'saving') {
+    statusTimer = window.setTimeout(() => {
+      saveStatus.classList.remove('is-visible');
+    }, tone === 'error' ? 5000 : 1900);
+  }
+}
+
+function queueSave(next: Settings, okMessage = '已保存'): void {
+  settings = {
+    defaultMode: next.defaultMode,
+    enabledKinds: [...next.enabledKinds],
+    disabledDomains: [...next.disabledDomains],
+  };
+  const seq = (saveSeq += 1);
+  const snapshot: Settings = {
+    defaultMode: settings.defaultMode,
+    enabledKinds: [...settings.enabledKinds],
+    disabledDomains: [...settings.disabledDomains],
+  };
+  setStatus('保存中…', 'saving');
+  saveQueue = saveQueue
+    .then(async () => {
+      await saveSettings(snapshot);
+      if (seq === saveSeq) setStatus(okMessage, 'ok');
+    })
+    .catch((error: unknown) => {
+      console.error('[FormMint] 保存设置失败', error);
+      if (seq === saveSeq) setStatus('保存失败，请重试', 'error');
+    });
+}
+
+function syncModeCards(): void {
+  for (const input of modeInputs) {
+    input.checked = input.value === settings.defaultMode;
+  }
+  for (const card of modeCards) {
+    card.classList.toggle('is-active', card.dataset.mode === settings.defaultMode);
+  }
+}
+
+function renderKinds(): void {
+  kindGrid.replaceChildren();
+  for (const kind of KIND_ORDER) {
+    const meta = KIND_META[kind];
+    const label = document.createElement('label');
+    label.className = 'kind-card';
+    label.dataset.kind = kind;
+
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.name = 'kind';
+    input.value = kind;
+    input.checked = settings.enabledKinds.includes(kind);
+
+    const body = document.createElement('span');
+    body.className = 'kind-body';
+
+    const head = document.createElement('span');
+    head.className = 'kind-head';
+    const name = document.createElement('span');
+    name.className = 'kind-name';
+    name.textContent = meta.label;
+    const desc = document.createElement('span');
+    desc.className = 'kind-desc';
+    desc.textContent = meta.description;
+    head.append(name, desc);
+
+    const samples = document.createElement('span');
+    samples.className = 'kind-samples';
+    const real = document.createElement('span');
+    real.innerHTML = '<b>拟真</b>';
+    real.append(document.createTextNode(meta.realisticSample));
+    const test = document.createElement('span');
+    test.innerHTML = '<b>测试</b>';
+    test.append(document.createTextNode(meta.testSample));
+    samples.append(real, test);
+    body.append(head, samples);
+
+    label.append(input, body);
+    label.classList.toggle('is-checked', input.checked);
+    input.addEventListener('change', () => onKindToggle(kind, input, label));
+    kindGrid.append(label);
+  }
+}
+
+function onKindToggle(kind: FieldKind, input: HTMLInputElement, card: HTMLLabelElement): void {
+  const selected = new Set<FieldKind>(settings.enabledKinds);
+  if (input.checked) {
+    selected.add(kind);
+  } else {
+    selected.delete(kind);
+  }
+
+  if (selected.size === 0) {
+    input.checked = true;
+    kindError.hidden = false;
+    card.classList.add('is-shaking');
+    window.setTimeout(() => card.classList.remove('is-shaking'), 360);
+    return;
+  }
+
+  kindError.hidden = true;
+  card.classList.toggle('is-checked', input.checked);
+  const enabledKinds = KIND_ORDER.filter((item) => selected.has(item));
+  queueSave({ ...settings, enabledKinds });
+}
+
+function flushDomains(): void {
+  if (domainTimer !== null) {
+    window.clearTimeout(domainTimer);
+    domainTimer = null;
+  }
+  const domains = parseDomainList(domainInput.value);
+  queueSave({ ...settings, disabledDomains: domains });
+  const normalized = domains.join('\n');
+  if (domainInput.value.trim() !== normalized) {
+    domainInput.value = normalized;
+  }
+}
+
+async function refreshShortcuts(): Promise<void> {
+  let shortcutMap = new Map<string, string>();
+  try {
+    const commands = await chrome.commands.getAll();
+    shortcutMap = new Map(commands.map((command) => [command.name ?? '', command.shortcut ?? ''] as const));
+  } catch (error) {
+    console.warn('[FormMint] 无法读取快捷键', error);
+  }
+
+  shortcutList.replaceChildren();
+  for (const def of COMMAND_DEFS) {
+    const row = document.createElement('div');
+    row.className = 'shortcut-row';
+    row.dataset.command = def.name;
+
+    const info = document.createElement('div');
+    info.className = 'shortcut-info';
+    const title = document.createElement('span');
+    title.className = 'shortcut-title';
+    title.textContent = def.label;
+    const desc = document.createElement('span');
+    desc.className = 'shortcut-desc';
+    desc.textContent = def.description;
+    info.append(title, desc);
+
+    const shortcut = shortcutMap.get(def.name) ?? '';
+    const key = document.createElement('kbd');
+    key.className = shortcut ? 'shortcut-key' : 'shortcut-key is-unset';
+    key.textContent = shortcut || '未设置';
+
+    row.append(info, key);
+    shortcutList.append(row);
+  }
+}
+
+function bindEvents(): void {
+  for (const input of modeInputs) {
+    input.addEventListener('change', () => {
+      if (!input.checked || !isDataMode(input.value)) return;
+      const mode = input.value as DataMode;
+      queueSave({ ...settings, defaultMode: mode });
+      syncModeCards();
+    });
+  }
+
+  domainInput.addEventListener('input', () => {
+    if (domainTimer !== null) window.clearTimeout(domainTimer);
+    domainTimer = window.setTimeout(() => {
+      domainTimer = null;
+      queueSave({ ...settings, disabledDomains: parseDomainList(domainInput.value) });
+    }, 450);
+  });
+
+  domainInput.addEventListener('blur', () => {
+    const pending = domainTimer !== null;
+    if (domainTimer !== null) {
+      window.clearTimeout(domainTimer);
+      domainTimer = null;
+    }
+    const domains = parseDomainList(domainInput.value);
+    if (pending || domains.join('\n') !== settings.disabledDomains.join('\n')) {
+      flushDomains();
+    } else {
+      const normalized = domains.join('\n');
+      if (domainInput.value.trim() !== normalized) domainInput.value = normalized;
+    }
+  });
+
+  shortcutsButton.addEventListener('click', () => {
+    void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }).catch((error: unknown) => {
+      console.warn('[FormMint] 无法打开快捷键页面', error);
+      setStatus('无法打开快捷键页面', 'error');
+    });
+  });
+
+  window.addEventListener('focus', () => {
+    void refreshShortcuts();
+  });
+}
+
+async function init(): Promise<void> {
+  try {
+    versionLabel.textContent = `v${chrome.runtime.getManifest().version}`;
+  } catch {
+    // Keep the static version label when the manifest is unavailable.
+  }
+
+  settings = await loadSettings();
+  renderKinds();
+  syncModeCards();
+  domainInput.value = settings.disabledDomains.join('\n');
+  bindEvents();
+  await refreshShortcuts();
+}
+
+void init();

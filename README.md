@@ -1,0 +1,142 @@
+# FormMint
+
+为开发、测试与演示场景快速生成并填入**合成表单数据**的 Chrome 扩展（Manifest V3）——纯本地运行、开源可审计，并优先保证 **Vue 3 / Element Plus** 表单的 `v-model` 状态同步。
+
+![FormMint 面板](docs/screenshots/palette.png)
+
+> **仅用于开发、测试与演示。** 所有数据均为本地生成的合成值，不联网、不上传、不保存填入历史，请勿用于真实身份核验、金融业务或生产签约。
+
+## 功能
+
+- **字段旁数据面板**：在输入框按 `Alt+S`（或点击扩展图标）打开，根据字段标签、占位符、`name`、`id`、`autocomplete` 等线索自动识别类型并推荐，其余已启用类型仍可直接选择。
+- **7 种数据类型**：姓名、手机号、座机、邮箱、身份证号、详细地址、统一社会信用代码。
+- **键盘优先**：
+  - `↑` / `↓` 选择，`Enter` 填入，`1`–`9` 选择并填入
+  - `R` 换一个，`Tab` 切换拟真 / 测试模式，`Esc` 关闭
+  - 面板操作不会抢占输入框焦点，填入后仍停留在原字段
+- **直填快捷键**：无需打开面板，直接在当前输入框填入指定类型；预置 `Alt+1` 手机号、`Alt+2` 邮箱、`Alt+3` 身份证号（Chrome 仅允许预置最多 4 个建议快捷键，其余 4 个可在 `chrome://extensions/shortcuts` 自行分配）。
+- **两种数据风格**：
+  - **拟真模式**：格式合法、校验位正确的合成数据（身份证 18 位校验位、统一社会信用代码 18 位校验位、保留示例邮箱域名 `example.com/.net/.org` 等），适合开发联调与自动化测试。
+  - **显式测试模式**：肉眼可识别的测试标记（`TEST-ID-xxxxxx`、`TEST-USCC-xxxxxx`、`00000000000`、`测试省测试市…` 等），适合演示、截图与共享测试环境；可能无法通过严格校验。
+- **撤销**：每次填入后提示条提供“撤销”，仅在字段内容未被再次修改时恢复原值。
+- **敏感字段保护**：密码、验证码、支付/银行卡等敏感字段不会被读取或填充。
+- **设置页**：默认数据风格、启用/停用数据类型、禁用域名、快捷键总览，修改自动保存。
+- **最小权限**：不申请全站访问权限（无 `host_permissions`），只在您主动触发时通过 `activeTab` + `scripting` 临时注入当前标签页。
+
+![设置页](docs/screenshots/options.png)
+
+## 安装
+
+### 从源码构建（推荐开发者）
+
+需要 Node.js 20+。
+
+```bash
+npm install
+npm run build
+npm run package
+```
+
+- `dist/` 为可直接加载的扩展目录。
+- `npm run package` 会额外生成 `release/formmint-v0.1.0.zip`。
+
+在 Chrome 中打开 `chrome://extensions` → 开启右上角「开发者模式」→ 点击「加载已解压的扩展程序」→ 选择 `dist/` 目录（或解压后的 zip 目录）。
+
+安装后即可使用：内容脚本按需注入，无需刷新已打开的标签页。点击扩展图标会直接在当前页打开面板；在扩展图标右键菜单或扩展详情页可进入「选项」打开设置页。
+
+### 使用流程
+
+1. 点击任意表单输入框，把光标放进去。
+2. 按 `Alt+S` 或点击扩展图标打开面板。
+3. 选择推荐类型或任意类型，按 `Enter`（或数字键 / 鼠标点击）填入。
+4. 也可以直接按 `Alt+1` / `Alt+2` / `Alt+3` 直填手机号、邮箱、身份证号。
+
+> 面板默认使用 `Alt+S`：实测部分 Chrome 版本会直接拦截 `Alt+G`，导致扩展收不到命令。若快捷键无效或与其他扩展/系统快捷键冲突，请到 `chrome://extensions/shortcuts` 重新分配。macOS 上 `Alt` 对应 `Option` 键，可按需改成其他组合。
+
+## Vue 表单兼容性
+
+填入实现不依赖任何框架私有 API，位于 [`src/content/filler.ts`](src/content/filler.ts)：
+
+1. 通过 `HTMLInputElement.prototype` / `HTMLTextAreaElement.prototype` 上的原生 `value` setter 写入值；
+2. 依次派发冒泡且可穿透 Shadow DOM 的 `InputEvent('input')` 与 `Event('change')`；
+3. 写入后校验 `element.value === value`，不匹配则恢复原值并提示（例如 `type="number"` 拒绝非数字内容）；
+4. 字段上下文识别专门适配 Element Plus 的 `.el-form-item` / `.el-form-item__label`、Ant Design 的 `.ant-form-item` 以及常见 `label` 包裹结构。
+
+因此可正常驱动 Vue 3 `v-model`、Element Plus `el-input`（含 textarea）、Vue 2 以及普通原生表单。仓库内置了 Vue 3 + Element Plus 验证台：
+
+```bash
+npm run demo   # 打开 http://127.0.0.1:5173，加载扩展后即可手动验证
+```
+
+验证台会把每个字段的 `v-model` 绑定值实时展示在右侧「响应式状态」中；E2E 测试会断言填入后的 DOM 值与 Vue 响应式状态完全一致。
+
+## 权限与隐私
+
+| 权限 | 用途 |
+| --- | --- |
+| `storage` | 仅保存设置（默认风格、启用类型、禁用域名），不保存填入历史 |
+| `activeTab` | 仅在您触发快捷键或点击扩展图标时访问当前标签页 |
+| `scripting` | 按需向当前标签页注入 `content.js` |
+
+- 无后端、无账号、无统计埋点、无远程代码、无网络请求。
+- 面板挂载在独立的 Shadow DOM 中，只读取当前聚焦输入框及其就近标签文本用于字段推断。
+- 不读取页面其他内容，不自动提交表单，不做整页批量填充。
+- 禁用域名支持根域名匹配子域（如填入 `example.com` 会覆盖 `a.example.com`），命中后不弹面板、不填入任何内容。
+- 详见 [`PRIVACY.md`](PRIVACY.md)。
+
+## 开发
+
+```bash
+npm run dev        # 监听构建 dist/（改动后需在 chrome://extensions 点击刷新）
+npm run demo       # 启动 Vue 验证台 http://127.0.0.1:5173
+npm run typecheck  # TypeScript 类型检查
+npm test           # Vitest 单元测试（字段推断 / 生成器 / 设置）
+npm run test:e2e   # 构建并运行 Playwright E2E（需先 npx playwright install chromium）
+npm run icons      # 重新生成 public/icons/*.png
+npm run package    # 构建并打包 release/formmint-vX.Y.Z.zip
+```
+
+### 测试覆盖
+
+- **单元测试**（`tests/unit`）：字段推断评分与来源权重、7 类生成器格式与校验位、测试模式标记、设置规范化与域名匹配。
+- **E2E — Vue 表单**（`tests/e2e/vue-form.spec.ts`）：真实 Chromium 中运行 Vite + Vue 3 + Element Plus 验证台，加载构建产物 `dist/content.js`，验证：
+  - 字段识别推荐、面板定位（右侧展示 / 右侧空间不足时翻转左侧 / 视口约束）、焦点保持；
+  - `Enter` 填入后 Element Plus 字段值与 Vue 状态同步、撤销；
+  - `Tab` 切换模式、`R` 重新生成、数字键快速选择；
+  - 全部 7 类直填在 Element Plus 表单中的 `v-model` 同步，以及原生 Vue `input` 的状态同步；
+  - 测试模式、停用类型、禁用域名、敏感字段保护与未聚焦提示。
+- **E2E — 扩展加载**（`tests/e2e/extension.spec.ts`）：以持久化上下文加载 `dist/`，检查 service worker、manifest 快捷键注册、设置页渲染与自动保存。
+
+### 目录结构
+
+```text
+public/                 manifest.json 与图标
+src/
+  background/           MV3 service worker：监听图标点击与快捷键，按需注入内容脚本
+  content/              内容脚本：Shadow DOM 面板、键盘交互、模板/Toast UI、Vue 兼容填值
+  core/                 字段推断规则、可复现 RNG、合成数据生成器与数据池
+  options/              设置页
+  shared/               类型元数据、消息定义、设置规范化与存储封装
+demo/                   Vue 3 + Element Plus 表单验证台（Vite）
+tests/                  unit / e2e 测试
+docs/screenshots/       README 截图
+scripts/                构建、图标生成、打包脚本
+```
+
+## 已知限制
+
+- 仅作用于当前标签页的主文档（不扫描 iframe 与跨域子帧）。
+- 仅支持原生文本类 `<input>`（`text` / `search` / `tel` / `email` / `url` / `number`）与 `<textarea>`；`contenteditable` 富文本、日期/下拉选择器、自定义组件弹层等不在支持范围内。
+- 每次只填充单个字段，不做整页批量填充，也不会自动提交。
+- 字段类型识别为启发式规则，仅影响推荐排序；面板始终展示所有已启用类型，可手动选择。
+- 敏感字段保护基于 `type`、标签、`name`/`id`、`autocomplete` 等元数据的启发式判断，不能作为安全边界。
+- 拟真模式只保证本地格式与校验位合法，生成的是**虚构合成数据**，不代表真实主体存在，也不保证通过任何真实业务系统的风控或实名核验。
+- 快捷键行为受 Chrome 与操作系统限制；`Tab` 在面板内被用于切换模式并会阻止焦点移出当前字段，如遇页面快捷键冲突请关闭面板后再操作。
+
+## 参与贡献
+
+欢迎提交 Issue 与 Pull Request。提交前请确保 `npm run typecheck`、`npm test`、`npm run test:e2e` 全部通过，并描述清楚复现场景（如涉及的 Vue / Element Plus / 浏览器版本）。新增数据类型或推断规则时，请同步补充单元测试与 E2E 断言。
+
+## 许可
+
+[MIT](LICENSE)

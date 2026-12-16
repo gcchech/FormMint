@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FormMint 设置</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="hero">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="32" height="32" fill="none">
+              <rect width="32" height="32" rx="10" fill="url(#fm-g)" />
+              <path d="M10.5 8.5h11v3.4h-7.4v3.5h6.1v3.3h-6.1v5.3h-3.6V8.5Z" fill="#fff" />
+              <circle cx="24.4" cy="24.4" r="4.1" fill="#FBBF24" stroke="#fff" stroke-width="2" />
+              <defs>
+                <linearGradient id="fm-g" x1="3" y1="2" x2="30" y2="31" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#0F766E" />
+                  <stop offset="1" stop-color="#2DD4BF" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-line">
+              <h1>FormMint</h1>
+              <span class="badge">MVP</span>
+            </div>
+            <p class="brand-sub">合成表单填充器 · 设置</p>
+          </div>
+        </div>
+        <span class="version" id="version">v0.1.0</span>
+      </header>
+
+      <section class="notice" aria-label="使用声明">
+        <span class="notice-icon" aria-hidden="true">!</span>
+        <p>
+          <strong>仅用于开发、测试与演示。</strong>
+          生成内容均为合成数据，请勿用于真实身份核验、金融业务或生产签约。扩展不联网、不上传、不保存填入历史。
+        </p>
+      </section>
+
+      <main class="stack">
+        <section class="card">
+          <div class="card-head">
+            <h2>默认数据风格</h2>
+            <p>触发面板或直填快捷键时使用；面板内可按 <kbd>Tab</kbd> 临时切换。</p>
+          </div>
+          <div class="mode-grid" role="radiogroup" aria-label="默认数据风格">
+            <label class="mode-card" data-mode="realistic">
+              <input type="radio" name="mode" value="realistic" />
+              <span class="mode-radio" aria-hidden="true"></span>
+              <span class="mode-body">
+                <span class="mode-title">拟真模式 <em>优先通过校验</em></span>
+                <span class="mode-desc">身份证、统一社会信用代码校验位合法，手机号与地址格式自然，适合开发联调与自动化测试。</span>
+                <span class="mode-sample">邮箱 zhiyuan.lin@example.com · 身份证 18 位合成</span>
+              </span>
+            </label>
+            <label class="mode-card" data-mode="test">
+              <input type="radio" name="mode" value="test" />
+              <span class="mode-radio" aria-hidden="true"></span>
+              <span class="mode-body">
+                <span class="mode-title">显式测试模式 <em>肉眼可识别</em></span>
+                <span class="mode-desc">值中带有 TEST / 测试 等明显标记，适合演示、截图与共享测试环境；可能无法通过严格格式校验。</span>
+                <span class="mode-sample">邮箱 test.lin@example.test · 身份证 TEST-ID-000001</span>
+              </span>
+            </label>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>启用的数据类型</h2>
+            <p>关闭的类型不会出现在面板中，对应的直填快捷键也不会生效。</p>
+          </div>
+          <div class="kind-grid" id="kind-grid"></div>
+          <p class="inline-error" id="kind-error" hidden>至少保留一种数据类型。</p>
+        </section>
+
+        <section class="card">
+          <div class="card-head row-head">
+            <div>
+              <h2>快捷键</h2>
+              <p>面板内可用数字键快速选择，<kbd>R</kbd> 换一个，<kbd>Tab</kbd> 切换风格。</p>
+            </div>
+            <button class="btn-secondary" id="open-shortcuts" type="button">管理快捷键</button>
+          </div>
+          <div class="shortcut-list" id="shortcut-list"></div>
+          <p class="hint">
+            Chrome 只允许预置少量建议快捷键（当前预置面板 <kbd>Alt+S</kbd>、手机 <kbd>Alt+1</kbd>、邮箱
+            <kbd>Alt+2</kbd>、身份证 <kbd>Alt+3</kbd>），其余请在快捷键管理页分配。修改后返回本页会自动刷新。
+          </p>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>禁用域名</h2>
+            <p>
+              每行一个域名，例如 <code>bank.example.com</code>。填写根域名会同时匹配其子域名；匹配后不会弹出面板，也不会填入任何内容。
+            </p>
+          </div>
+          <textarea
+            id="disabled-domains"
+            rows="5"
+            spellcheck="false"
+            autocomplete="off"
+            placeholder="example.com&#10;intranet.company.test"
+          ></textarea>
+          <p class="hint">自动保存，完整 URL 会被规范化为域名；修改后失去焦点会回填规范化结果。</p>
+        </section>
+
+        <section class="card privacy-card">
+          <div class="card-head">
+            <h2>隐私与权限</h2>
+            <p>FormMint 只在您主动触发快捷键或点击扩展图标时，临时向当前标签页注入内容脚本。</p>
+          </div>
+          <div class="perm-grid">
+            <div class="perm"><code>storage</code><span>仅保存本页设置，不保存填入历史</span></div>
+            <div class="perm"><code>activeTab</code><span>仅在触发时访问当前标签页</span></div>
+            <div class="perm"><code>scripting</code><span>按需注入单字段填充脚本</span></div>
+          </div>
+          <p class="hint">不申请全站访问权限，无后端服务，无统计埋点，所有合成数据均在本地生成。</p>
+        </section>
+      </main>
+
+      <footer class="footer">FormMint · 本地优先 · 仅供开发、测试与演示</footer>
+    </div>
+    <div class="save-status" id="save-status" role="status" aria-live="polite"></div>
+    <script src="options.js" defer></script>
+  </body>
+</html>

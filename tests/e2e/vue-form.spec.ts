@@ -1,0 +1,316 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import path from 'node:path';
+
+const contentScriptPath = path.resolve('dist/content.js');
+
+interface FormState {
+  form: Record<string, string>;
+  nativeForm: Record<string, string>;
+}
+
+async function installChromeMock(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const store: Record<string, unknown> = {};
+    const listeners: Array<
+      (message: unknown, sender: unknown, sendResponse: (response?: unknown) => void) => void
+    > = [];
+    const chromeMock = {
+      runtime: {
+        onMessage: {
+          addListener(listener: (typeof listeners)[number]) {
+            listeners.push(listener);
+          },
+        },
+      },
+      storage: {
+        sync: {
+          async get(key: string | string[] | Record<string, unknown> | null | undefined) {
+            if (key == null) return { ...store };
+            if (typeof key === 'string') return key in store ? { [key]: store[key] } : {};
+            if (Array.isArray(key)) {
+              const out: Record<string, unknown> = {};
+              for (const item of key) if (item in store) out[item] = store[item];
+              return out;
+            }
+            const out: Record<string, unknown> = {};
+            for (const item of Object.keys(key)) {
+              out[item] = item in store ? store[item] : key[item];
+            }
+            return out;
+          },
+          async set(values: Record<string, unknown>) {
+            Object.assign(store, values);
+          },
+        },
+      },
+    };
+    const w = window as any;
+    w.__fmMock = {
+      store,
+      setSettings(settings: unknown) {
+        store.settings = settings;
+      },
+      send(message: unknown) {
+        for (const listener of [...listeners]) listener(message, {}, () => undefined);
+      },
+    };
+    try {
+      Object.defineProperty(window, 'chrome', {
+        value: chromeMock,
+        configurable: true,
+        writable: true,
+      });
+    } catch {
+      w.chrome = chromeMock;
+    }
+  });
+}
+
+async function openDemo(page: Page): Promise<void> {
+  await installChromeMock(page);
+  await page.goto('/');
+  await page.waitForSelector('[data-field="mobile"] input');
+  await page.addScriptTag({ path: contentScriptPath });
+}
+
+async function setSettings(page: Page, settings: Record<string, unknown>): Promise<void> {
+  await page.evaluate((value) => (window as any).__fmMock.setSettings(value), settings);
+}
+
+async function openPicker(page: Page): Promise<void> {
+  await page.evaluate(() => (window as any).__fmMock.send({ type: 'FORM_MINT_OPEN_PICKER' }));
+}
+
+async function directFill(page: Page, kind: string): Promise<void> {
+  await page.evaluate(
+    (value) => (window as any).__fmMock.send({ type: 'FORM_MINT_FILL', kind: value }),
+    kind,
+  );
+}
+
+async function readState(page: Page): Promise<FormState> {
+  return JSON.parse(await page.getByTestId('state').innerText()) as FormState;
+}
+
+async function expectFocused(locator: Locator): Promise<void> {
+  await expect
+    .poll(() => locator.evaluate((el) => el === document.activeElement))
+    .toBe(true);
+}
+
+test('面板按字段推荐手机号、填入 Element Plus 表单项并同步 Vue 状态，且可撤销', async ({ page }) => {
+  await openDemo(page);
+  const input = page.locator('[data-field="mobile"] input');
+  await input.click();
+  await openPicker(page);
+
+  const panel = page.locator('.fm-panel.fm-visible');
+  await expect(panel).toBeVisible();
+  await expectFocused(input);
+
+  const fieldBox = await input.boundingBox();
+  const panelBox = await panel.boundingBox();
+  expect(fieldBox).not.toBeNull();
+  expect(panelBox).not.toBeNull();
+  expect(panelBox!.x).toBeGreaterThan(fieldBox!.x + fieldBox!.width);
+
+  const firstRow = panel.locator('.fm-row').first();
+  await expect(firstRow).toHaveAttribute('data-kind', 'mobile');
+  await expect(firstRow).toContainText('推荐');
+  const preview = await firstRow.locator('.fm-row-value').innerText();
+  expect(preview).toMatch(/^1[3-9]\d{9}$/);
+
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.fm-panel')).toHaveCount(0);
+  await expect(input).toHaveValue(preview);
+  await expectFocused(input);
+
+  let state = await readState(page);
+  expect(state.form.mobile).toBe(preview);
+  expect(state.form.name).toBe('');
+
+  const toast = page.locator('.fm-toast.fm-visible');
+  await expect(toast).toContainText('已填入手机号');
+  await toast.locator('.fm-toast-action').click();
+
+  await expect(input).toHaveValue('');
+  await expect(page.locator('.fm-toast.fm-visible')).toContainText('已撤销上一次填入');
+  state = await readState(page);
+  expect(state.form.mobile).toBe('');
+});
+
+test('面板内 Tab 切换拟真/测试模式，R 换一个，数字键快速选择填入', async ({ page }) => {
+  await openDemo(page);
+
+  const idInput = page.locator('[data-field="idCard"] input');
+  await idInput.click();
+  await openPicker(page);
+  const panel = page.locator('.fm-panel.fm-visible');
+  await expect(panel).toBeVisible();
+
+  const firstRow = panel.locator('.fm-row').first();
+  await expect(firstRow).toHaveAttribute('data-kind', 'idCard');
+  await expect(firstRow).toContainText('推荐');
+  const realisticId = await firstRow.locator('.fm-row-value').innerText();
+  expect(realisticId).toMatch(/^\d{17}[\dX]$/);
+
+  await page.keyboard.press('Tab');
+  await expect(panel).toHaveAttribute('data-mode', 'test');
+  const testId = await firstRow.locator('.fm-row-value').innerText();
+  expect(testId).toMatch(/^TEST-ID-\d{6}$/);
+
+  await page.keyboard.press('Enter');
+  await expect(idInput).toHaveValue(testId);
+  await expect(page.locator('.fm-toast.fm-visible')).toContainText('已填入身份证号（测试模式）');
+  let state = await readState(page);
+  expect(state.form.idCard).toBe(testId);
+
+  const emailInput = page.locator('[data-field="email"] input');
+  await emailInput.click();
+  await openPicker(page);
+  await expect(page.locator('.fm-panel.fm-visible')).toBeVisible();
+  const emailPanel = page.locator('.fm-panel.fm-visible');
+  const emailFirst = emailPanel.locator('.fm-row').first();
+  await expect(emailFirst).toHaveAttribute('data-kind', 'email');
+
+  const firstEmail = await emailFirst.locator('.fm-row-value').innerText();
+  await page.keyboard.press('r');
+  const regenerated = await emailFirst.locator('.fm-row-value').innerText();
+  expect(regenerated).not.toBe(firstEmail);
+  expect(regenerated).toMatch(/@example\.(com|net|org)$/);
+
+  const secondRow = emailPanel.locator('.fm-row').nth(1);
+  const secondKind = await secondRow.getAttribute('data-kind');
+  const secondPreview = await secondRow.locator('.fm-row-value').innerText();
+  await page.keyboard.press('2');
+
+  await expect(emailInput).toHaveValue(secondPreview);
+  state = await readState(page);
+  expect(secondKind).toBe('name');
+  expect(state.form.email).toBe(secondPreview);
+  expect(state.form.name).toBe('');
+  await expect(page.locator('.fm-toast.fm-visible')).toContainText('已填入姓名');
+});
+
+test('右侧栏字段空间不足时面板翻转到左侧，Esc 与点击外部可关闭', async ({ page }) => {
+  await openDemo(page);
+  const input = page.locator('#native-name');
+  await input.click();
+  await openPicker(page);
+
+  const panel = page.locator('.fm-panel.fm-visible');
+  await expect(panel).toBeVisible();
+  const fieldBox = await input.boundingBox();
+  const panelBox = await panel.boundingBox();
+  expect(fieldBox).not.toBeNull();
+  expect(panelBox).not.toBeNull();
+  expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(fieldBox!.x);
+  expect(panelBox!.x).toBeGreaterThanOrEqual(8);
+  expect(panelBox!.y).toBeGreaterThanOrEqual(8);
+  expect(panelBox!.y + panelBox!.height).toBeLessThanOrEqual(720 - 8 + 1);
+
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.fm-panel')).toHaveCount(0);
+
+  await openPicker(page);
+  await expect(page.locator('.fm-panel.fm-visible')).toBeVisible();
+  await page.locator('.hero h1').click();
+  await expect(page.locator('.fm-panel')).toHaveCount(0);
+});
+
+test('直填快捷键覆盖全部 7 种类型，Element Plus 表单的 v-model 状态全部同步', async ({ page }) => {
+  await openDemo(page);
+  const fields = [
+    { field: 'name', kind: 'name', key: 'name', selector: 'input' },
+    { field: 'mobile', kind: 'mobile', key: 'mobile', selector: 'input' },
+    { field: 'landline', kind: 'landline', key: 'landline', selector: 'input' },
+    { field: 'email', kind: 'email', key: 'email', selector: 'input' },
+    { field: 'idCard', kind: 'idCard', key: 'idCard', selector: 'input' },
+    { field: 'address', kind: 'address', key: 'address', selector: 'textarea' },
+    { field: 'creditCode', kind: 'creditCode', key: 'creditCode', selector: 'input' },
+  ];
+
+  for (const entry of fields) {
+    const input = page.locator(`[data-field="${entry.field}"] ${entry.selector}`);
+    await input.click();
+    await directFill(page, entry.kind);
+    await expect
+      .poll(async () => await input.inputValue(), { message: `${entry.kind} should fill the field` })
+      .not.toBe('');
+    const value = await input.inputValue();
+    await expect
+      .poll(async () => (await readState(page)).form[entry.key], {
+        message: `${entry.kind} should sync to Vue state`,
+      })
+      .toBe(value);
+    console.log(`${entry.kind}: ${value}`);
+  }
+
+  const state = await readState(page);
+  expect(state.form.mobile).toMatch(/^1[3-9]\d{9}$/);
+  expect(state.form.email).toMatch(/@example\.(com|net|org)$/);
+  expect(state.form.idCard).toMatch(/^\d{17}[\dX]$/);
+  expect(state.form.creditCode).toMatch(/^[0-9A-HJ-NPQRTUWXY]{18}$/);
+  expect(state.form.address.length).toBeGreaterThan(15);
+});
+
+test('直填遵循测试模式、停用类型和禁用域名配置', async ({ page }) => {
+  await openDemo(page);
+  await setSettings(page, {
+    defaultMode: 'test',
+    enabledKinds: ['name', 'email', 'idCard', 'address', 'creditCode', 'landline'],
+    disabledDomains: [],
+  });
+
+  const nativeEmail = page.locator('#native-email');
+  await nativeEmail.click();
+  await directFill(page, 'email');
+  await expect
+    .poll(async () => await nativeEmail.inputValue())
+    .toMatch(/^test\.[a-z]+\.[a-z]+\d+@example\.test$/);
+  const testEmail = await nativeEmail.inputValue();
+  expect((await readState(page)).nativeForm.email).toBe(testEmail);
+
+  const nativeName = page.locator('#native-name');
+  await nativeName.click();
+  await directFill(page, 'name');
+  await expect.poll(async () => await nativeName.inputValue()).toMatch(/^测试用户|^演示联系人/);
+  const testName = await nativeName.inputValue();
+  expect((await readState(page)).nativeForm.name).toBe(testName);
+
+  await directFill(page, 'mobile');
+  await expect(page.locator('.fm-toast.fm-visible')).toContainText('「手机号」已在设置中停用');
+  await expect(nativeName).toHaveValue(testName);
+
+  await setSettings(page, {
+    defaultMode: 'realistic',
+    enabledKinds: ['name', 'mobile', 'email', 'idCard', 'address', 'creditCode', 'landline'],
+    disabledDomains: ['127.0.0.1'],
+  });
+  await openPicker(page);
+  await expect(page.locator('.fm-toast.fm-visible')).toContainText('当前网站已在 FormMint 设置中禁用');
+  await expect(page.locator('.fm-panel')).toHaveCount(0);
+
+  await directFill(page, 'email');
+  await expect(page.locator('.fm-toast.fm-visible')).toContainText('当前网站已在 FormMint 设置中禁用');
+  await expect(nativeEmail).toHaveValue(testEmail);
+});
+
+test('密码等敏感字段受保护，未聚焦输入框时给出提示', async ({ page }) => {
+  await openDemo(page);
+
+  const password = page.locator('#native-password');
+  await password.click();
+  await openPicker(page);
+  await expect(page.locator('.fm-toast.fm-visible')).toContainText('敏感字段不会被填充');
+  await expect(page.locator('.fm-panel')).toHaveCount(0);
+
+  await directFill(page, 'idCard');
+  await expect(page.locator('.fm-toast.fm-visible')).toContainText('敏感字段不会被填充');
+  await expect(password).toHaveValue('');
+
+  await page.locator('.hero h1').click();
+  await openPicker(page);
+  await expect(page.locator('.fm-toast.fm-visible')).toContainText('请先把光标放在输入框中');
+  await expect(page.locator('.fm-panel')).toHaveCount(0);
+});
