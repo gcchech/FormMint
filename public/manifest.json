@@ -33,15 +33,15 @@
       "description": "在当前输入框旁打开合成数据面板"
     },
     "fill-mobile": {
-      "suggested_key": { "default": "Alt+1" },
+      "suggested_key": { "default": "Alt+1", "linux": "Alt+Shift+1" },
       "description": "直接填入手机号"
     },
     "fill-email": {
-      "suggested_key": { "default": "Alt+2" },
+      "suggested_key": { "default": "Alt+2", "linux": "Alt+Shift+2" },
       "description": "直接填入邮箱"
     },
     "fill-id-card": {
-      "suggested_key": { "default": "Alt+3" },
+      "suggested_key": { "default": "Alt+3", "linux": "Alt+Shift+3" },
       "description": "直接填入身份证号"
     },
     "fill-name": {

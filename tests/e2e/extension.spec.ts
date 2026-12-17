@@ -28,10 +28,12 @@ test('扩展可加载，设置页可读取并保存配置', async () => {
       return Object.fromEntries(commands.map((command) => [command.name ?? '', command.shortcut ?? '']));
     });
     expect(Object.keys(commandShortcuts).filter((name) => name !== '_execute_action')).toHaveLength(8);
+    // Linux 上 Alt+1/2/3 被浏览器占用为切换标签页，扩展改用 Alt+Shift+1/2/3
+    const linux = process.platform === 'linux';
     expect(commandShortcuts['open-picker']).toBe('Alt+S');
-    expect(commandShortcuts['fill-mobile']).toBe('Alt+1');
-    expect(commandShortcuts['fill-email']).toBe('Alt+2');
-    expect(commandShortcuts['fill-id-card']).toBe('Alt+3');
+    expect(commandShortcuts['fill-mobile']).toBe(linux ? 'Alt+Shift+1' : 'Alt+1');
+    expect(commandShortcuts['fill-email']).toBe(linux ? 'Alt+Shift+2' : 'Alt+2');
+    expect(commandShortcuts['fill-id-card']).toBe(linux ? 'Alt+Shift+3' : 'Alt+3');
     expect(commandShortcuts['fill-name']).toBe('');
 
     const page = await context.newPage();
