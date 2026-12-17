@@ -1,4 +1,57 @@
-export type FieldKind = 'name' | 'mobile' | 'email' | 'idCard' | 'address' | 'creditCode' | 'landline';
+export type FieldKind =
+  | 'name'
+  | 'mobile'
+  | 'email'
+  | 'idCard'
+  | 'address'
+  | 'creditCode'
+  | 'landline'
+  | 'company'
+  | 'jobTitle'
+  | 'industry'
+  | 'gender'
+  | 'birthDate'
+  | 'age'
+  | 'ethnicity'
+  | 'politicalStatus'
+  | 'maritalStatus'
+  | 'education'
+  | 'school'
+  | 'major'
+  | 'postalCode'
+  | 'username'
+  | 'qq'
+  | 'wechatId'
+  | 'website'
+  | 'fax'
+  | 'passport'
+  | 'hkMacaoPermit'
+  | 'bankName'
+  | 'licensePlate'
+  | 'vin'
+  | 'date'
+  | 'amount'
+  | 'orderNo'
+  | 'trackingNo'
+  | 'employeeId'
+  | 'studentId'
+  | 'examNo'
+  | 'contractNo'
+  | 'invoiceNo'
+  | 'policyNo'
+  | 'memberNo'
+  | 'productName'
+  | 'sku'
+  | 'couponCode'
+  | 'inviteCode'
+  | 'flightNo'
+  | 'trainNo'
+  | 'roomNo'
+  | 'medicalCardNo'
+  | 'socialSecurityNo'
+  | 'uuid'
+  | 'ip'
+  | 'mac';
 
 export type DataMode = 'realistic' | 'test';
 
@@ -18,6 +71,52 @@ export const KIND_ORDER: readonly FieldKind[] = [
   'address',
   'creditCode',
   'landline',
+  'company',
+  'jobTitle',
+  'industry',
+  'gender',
+  'birthDate',
+  'age',
+  'ethnicity',
+  'politicalStatus',
+  'maritalStatus',
+  'education',
+  'school',
+  'major',
+  'postalCode',
+  'username',
+  'qq',
+  'wechatId',
+  'website',
+  'fax',
+  'passport',
+  'hkMacaoPermit',
+  'bankName',
+  'licensePlate',
+  'vin',
+  'date',
+  'amount',
+  'orderNo',
+  'trackingNo',
+  'employeeId',
+  'studentId',
+  'examNo',
+  'contractNo',
+  'invoiceNo',
+  'policyNo',
+  'memberNo',
+  'productName',
+  'sku',
+  'couponCode',
+  'inviteCode',
+  'flightNo',
+  'trainNo',
+  'roomNo',
+  'medicalCardNo',
+  'socialSecurityNo',
+  'uuid',
+  'ip',
+  'mac',
 ];
 
 export const KIND_META: Record<FieldKind, KindMeta> = {
@@ -69,6 +168,328 @@ export const KIND_META: Record<FieldKind, KindMeta> = {
     description: '区号 + 8 位号码',
     realisticSample: '0571-88881234',
     testSample: '000-00000000',
+  },
+  company: {
+    kind: 'company',
+    label: '公司名称',
+    description: '城市 + 字号 + 行业 + 组织形式',
+    realisticSample: '杭州云帆科技有限公司',
+    testSample: '测试科技有限公司',
+  },
+  jobTitle: {
+    kind: 'jobTitle',
+    label: '职位',
+    description: '常见岗位名称',
+    realisticSample: '产品经理',
+    testSample: '测试岗位',
+  },
+  industry: {
+    kind: 'industry',
+    label: '所属行业',
+    description: '常见行业分类',
+    realisticSample: '互联网',
+    testSample: '测试行业',
+  },
+  gender: {
+    kind: 'gender',
+    label: '性别',
+    description: '男 / 女',
+    realisticSample: '男',
+    testSample: '测试性别',
+  },
+  birthDate: {
+    kind: 'birthDate',
+    label: '出生日期',
+    description: 'YYYY-MM-DD，1972–2003 年',
+    realisticSample: '1995-06-12',
+    testSample: '1900-01-01',
+  },
+  age: {
+    kind: 'age',
+    label: '年龄',
+    description: '18–60 的整数',
+    realisticSample: '28',
+    testSample: '0',
+  },
+  ethnicity: {
+    kind: 'ethnicity',
+    label: '民族',
+    description: '以汉族为主，包含常见少数民族',
+    realisticSample: '汉族',
+    testSample: '测试民族',
+  },
+  politicalStatus: {
+    kind: 'politicalStatus',
+    label: '政治面貌',
+    description: '群众 / 团员 / 党员等',
+    realisticSample: '群众',
+    testSample: '测试政治面貌',
+  },
+  maritalStatus: {
+    kind: 'maritalStatus',
+    label: '婚姻状况',
+    description: '未婚 / 已婚 / 离异 / 丧偶',
+    realisticSample: '未婚',
+    testSample: '测试婚姻状况',
+  },
+  education: {
+    kind: 'education',
+    label: '学历',
+    description: '高中至博士',
+    realisticSample: '本科',
+    testSample: '测试学历',
+  },
+  school: {
+    kind: 'school',
+    label: '学校名称',
+    description: '城市 + 虚构院校名',
+    realisticSample: '杭州理工学院',
+    testSample: '测试学院',
+  },
+  major: {
+    kind: 'major',
+    label: '专业',
+    description: '常见高校专业',
+    realisticSample: '计算机科学与技术',
+    testSample: '测试专业',
+  },
+  postalCode: {
+    kind: 'postalCode',
+    label: '邮政编码',
+    description: '6 位数字',
+    realisticSample: '310012',
+    testSample: '000000',
+  },
+  username: {
+    kind: 'username',
+    label: '用户名',
+    description: '拼音风格用户名',
+    realisticSample: 'zhiyuan_lin88',
+    testSample: 'testuser_000001',
+  },
+  qq: {
+    kind: 'qq',
+    label: 'QQ号',
+    description: '6–10 位数字',
+    realisticSample: '2846173920',
+    testSample: 'TEST-QQ-000001',
+  },
+  wechatId: {
+    kind: 'wechatId',
+    label: '微信号',
+    description: '拼音 + 数字，6–20 位',
+    realisticSample: 'zhiyuan_lin88',
+    testSample: 'TEST-WX-000001',
+  },
+  website: {
+    kind: 'website',
+    label: '网址',
+    description: '保留域名 URL',
+    realisticSample: 'https://www.example.com',
+    testSample: 'https://test.example.test',
+  },
+  fax: {
+    kind: 'fax',
+    label: '传真',
+    description: '区号 + 8 位号码',
+    realisticSample: '0571-88881234',
+    testSample: '000-00000000',
+  },
+  passport: {
+    kind: 'passport',
+    label: '护照号',
+    description: 'E + 8 位数字',
+    realisticSample: 'E12345678',
+    testSample: 'TEST-PASSPORT-000001',
+  },
+  hkMacaoPermit: {
+    kind: 'hkMacaoPermit',
+    label: '港澳通行证',
+    description: 'C + 8 位数字',
+    realisticSample: 'C12345678',
+    testSample: 'TEST-PERMIT-000001',
+  },
+  bankName: {
+    kind: 'bankName',
+    label: '开户行',
+    description: '银行 + 城市 + 支行',
+    realisticSample: '招商银行杭州西湖支行',
+    testSample: '测试银行测试支行',
+  },
+  licensePlate: {
+    kind: 'licensePlate',
+    label: '车牌号',
+    description: '省份简称 + 字母 + 序号，含新能源车牌',
+    realisticSample: '浙A8K3M2',
+    testSample: '测A00000',
+  },
+  vin: {
+    kind: 'vin',
+    label: '车架号',
+    description: '17 位 VIN，校验位合法',
+    realisticSample: '17 位 · 校验通过',
+    testSample: 'TESTVIN0000000000',
+  },
+  date: {
+    kind: 'date',
+    label: '日期',
+    description: 'YYYY-MM-DD 日期',
+    realisticSample: '2025-03-18',
+    testSample: '0000-00-00',
+  },
+  amount: {
+    kind: 'amount',
+    label: '金额',
+    description: '两位小数金额',
+    realisticSample: '128.50',
+    testSample: '0.00',
+  },
+  orderNo: {
+    kind: 'orderNo',
+    label: '订单号',
+    description: 'SO + 日期 + 流水号',
+    realisticSample: 'SO2025061200012345',
+    testSample: 'TEST-ORDER-000001',
+  },
+  trackingNo: {
+    kind: 'trackingNo',
+    label: '快递单号',
+    description: '快递前缀 + 12 位数字',
+    realisticSample: 'SF123456789012',
+    testSample: 'TEST-TRACK-000001',
+  },
+  employeeId: {
+    kind: 'employeeId',
+    label: '工号',
+    description: 'EMP + 6 位数字',
+    realisticSample: 'EMP000123',
+    testSample: 'TEST-EMP-000001',
+  },
+  studentId: {
+    kind: 'studentId',
+    label: '学号',
+    description: '入学年份 + 6 位数字',
+    realisticSample: '2024000123',
+    testSample: 'TEST-STU-000001',
+  },
+  examNo: {
+    kind: 'examNo',
+    label: '准考证号',
+    description: '12 位数字',
+    realisticSample: '202501234567',
+    testSample: 'TEST-EXAM-000001',
+  },
+  contractNo: {
+    kind: 'contractNo',
+    label: '合同编号',
+    description: 'HT-年份-流水号',
+    realisticSample: 'HT-2025-000123',
+    testSample: 'TEST-CONTRACT-000001',
+  },
+  invoiceNo: {
+    kind: 'invoiceNo',
+    label: '发票号码',
+    description: '8 位数字',
+    realisticSample: '12345678',
+    testSample: 'TEST-INV-000001',
+  },
+  policyNo: {
+    kind: 'policyNo',
+    label: '保单号',
+    description: 'POL + 12 位数字',
+    realisticSample: 'POL123456789012',
+    testSample: 'TEST-POLICY-000001',
+  },
+  memberNo: {
+    kind: 'memberNo',
+    label: '会员号',
+    description: 'VIP + 8 位数字',
+    realisticSample: 'VIP12345678',
+    testSample: 'TEST-MEMBER-000001',
+  },
+  productName: {
+    kind: 'productName',
+    label: '商品名称',
+    description: '品牌 + 品类',
+    realisticSample: '云杉无线蓝牙耳机',
+    testSample: '测试商品',
+  },
+  sku: {
+    kind: 'sku',
+    label: '商品 SKU',
+    description: 'SKU- + 8 位数字',
+    realisticSample: 'SKU-12345678',
+    testSample: 'TEST-SKU-000001',
+  },
+  couponCode: {
+    kind: 'couponCode',
+    label: '优惠码',
+    description: 'FM 开头优惠码',
+    realisticSample: 'FM7K2X4821',
+    testSample: 'TEST-COUPON',
+  },
+  inviteCode: {
+    kind: 'inviteCode',
+    label: '邀请码',
+    description: 'INV + 5 位字母数字',
+    realisticSample: 'INV7K2X4',
+    testSample: 'TEST-INVITE',
+  },
+  flightNo: {
+    kind: 'flightNo',
+    label: '航班号',
+    description: '航司代码 + 3–4 位数字',
+    realisticSample: 'CA1234',
+    testSample: 'TEST-FLIGHT',
+  },
+  trainNo: {
+    kind: 'trainNo',
+    label: '车次',
+    description: '字母 + 1–4 位数字',
+    realisticSample: 'G1234',
+    testSample: 'TEST-TRAIN',
+  },
+  roomNo: {
+    kind: 'roomNo',
+    label: '房间号',
+    description: '楼层 + 房间序号',
+    realisticSample: '1208',
+    testSample: '0000',
+  },
+  medicalCardNo: {
+    kind: 'medicalCardNo',
+    label: '就诊卡号',
+    description: '就诊 / 医保 / 病历号，10 位数字',
+    realisticSample: '1023456789',
+    testSample: 'TEST-MED-000001',
+  },
+  socialSecurityNo: {
+    kind: 'socialSecurityNo',
+    label: '社保号',
+    description: '社保 / 公积金账号，12 位数字',
+    realisticSample: '123456789012',
+    testSample: 'TEST-SOCIAL-000001',
+  },
+  uuid: {
+    kind: 'uuid',
+    label: 'UUID',
+    description: '标准 UUID v4',
+    realisticSample: '550e8400-e29b-41d4-a716-446655440000',
+    testSample: '00000000-0000-4000-8000-000000000000',
+  },
+  ip: {
+    kind: 'ip',
+    label: 'IP 地址',
+    description: 'IPv4 地址（文档保留网段）',
+    realisticSample: '203.0.113.42',
+    testSample: '0.0.0.0',
+  },
+  mac: {
+    kind: 'mac',
+    label: 'MAC 地址',
+    description: '冒号分隔的物理地址',
+    realisticSample: 'A4:5E:60:12:34:AB',
+    testSample: '00:00:00:00:00:00',
   },
 };
 

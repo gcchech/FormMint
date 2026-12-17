@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { KIND_ORDER } from '../../src/shared/kinds';
 import {
+  SETTINGS_VERSION,
   cloneDefaultSettings,
   isHostDisabled,
   normalizeDomain,
@@ -18,11 +19,39 @@ describe('settings helpers', () => {
 
   it('normalizes enabled kinds to canonical order and drops invalid entries', () => {
     const result = normalizeSettings({
+      version: SETTINGS_VERSION,
       defaultMode: 'test',
       enabledKinds: ['email', 'unknown', 'name', 'email'],
       disabledDomains: [],
     });
+    expect(result.version).toBe(SETTINGS_VERSION);
     expect(result.defaultMode).toBe('test');
+    expect(result.enabledKinds).toEqual(['name', 'email']);
+  });
+
+  it('enables newly added kinds when migrating legacy settings but keeps disabled kinds off', () => {
+    const result = normalizeSettings({
+      defaultMode: 'test',
+      enabledKinds: ['name', 'email'],
+      disabledDomains: [],
+    });
+    expect(result.version).toBe(SETTINGS_VERSION);
+    expect(result.defaultMode).toBe('test');
+    expect(result.enabledKinds).toContain('name');
+    expect(result.enabledKinds).toContain('email');
+    expect(result.enabledKinds).toContain('company');
+    expect(result.enabledKinds).toContain('uuid');
+    expect(result.enabledKinds).not.toContain('mobile');
+    expect(result.enabledKinds).not.toContain('idCard');
+  });
+
+  it('does not re-enable disabled kinds for current-version settings', () => {
+    const result = normalizeSettings({
+      version: SETTINGS_VERSION,
+      defaultMode: 'realistic',
+      enabledKinds: ['name', 'email'],
+      disabledDomains: [],
+    });
     expect(result.enabledKinds).toEqual(['name', 'email']);
   });
 

@@ -2,6 +2,9 @@ import { chromium, expect, test } from '@playwright/test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { KIND_ORDER } from '../../src/shared/kinds';
+
+const KIND_COUNT = KIND_ORDER.length;
 
 test('扩展可加载，设置页可读取并保存配置', async () => {
   const extensionPath = path.resolve('dist');
@@ -39,7 +42,7 @@ test('扩展可加载，设置页可读取并保存配置', async () => {
     const page = await context.newPage();
     await page.goto(`chrome-extension://${extensionId}/options.html`);
     await expect(page.locator('h1')).toHaveText('FormMint');
-    await expect(page.locator('.kind-card')).toHaveCount(7);
+    await expect(page.locator('.kind-card')).toHaveCount(KIND_COUNT);
     await expect(page.locator('.shortcut-row')).toHaveCount(8);
     await expect(page.locator('.mode-card[data-mode="realistic"]')).toHaveClass(/is-active/);
 
@@ -52,7 +55,7 @@ test('扩展可加载，设置页可读取并保存配置', async () => {
       return result.settings as { defaultMode?: string; enabledKinds?: string[] };
     });
     expect(stored.defaultMode).toBe('test');
-    expect(stored.enabledKinds).toHaveLength(7);
+    expect(stored.enabledKinds).toHaveLength(KIND_COUNT);
 
     const domainInput = page.locator('#disabled-domains');
     await domainInput.fill('https://Bank.Example.com/path\nsub.example.com');
@@ -74,7 +77,7 @@ test('扩展可加载，设置页可读取并保存配置', async () => {
       return result.settings as { enabledKinds?: string[] };
     });
     expect(storedAfterToggle.enabledKinds).not.toContain('landline');
-    expect(storedAfterToggle.enabledKinds).toHaveLength(6);
+    expect(storedAfterToggle.enabledKinds).toHaveLength(KIND_COUNT - 1);
   } finally {
     await context.close();
     rmSync(userDataDir, { recursive: true, force: true });

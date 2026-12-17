@@ -1,14 +1,27 @@
 import { KIND_ORDER, isDataMode, isFieldKind, type DataMode, type FieldKind } from './kinds';
 
 export interface Settings {
+  version: number;
   defaultMode: DataMode;
   enabledKinds: FieldKind[];
   disabledDomains: string[];
 }
 
 export const SETTINGS_STORAGE_KEY = 'settings';
+export const SETTINGS_VERSION = 2;
+
+const V1_KINDS: readonly FieldKind[] = [
+  'name',
+  'mobile',
+  'email',
+  'idCard',
+  'address',
+  'creditCode',
+  'landline',
+];
 
 export const DEFAULT_SETTINGS: Settings = {
+  version: SETTINGS_VERSION,
   defaultMode: 'realistic',
   enabledKinds: [...KIND_ORDER],
   disabledDomains: [],
@@ -16,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export function cloneDefaultSettings(): Settings {
   return {
+    version: DEFAULT_SETTINGS.version,
     defaultMode: DEFAULT_SETTINGS.defaultMode,
     enabledKinds: [...DEFAULT_SETTINGS.enabledKinds],
     disabledDomains: [],
@@ -53,11 +67,18 @@ export function normalizeSettings(raw: unknown): Settings {
   if (!raw || typeof raw !== 'object') return fallback;
   const value = raw as Partial<Record<keyof Settings, unknown>>;
 
+  const rawVersion =
+    typeof value.version === 'number' && Number.isFinite(value.version) ? value.version : 1;
   const defaultMode = isDataMode(value.defaultMode) ? value.defaultMode : fallback.defaultMode;
 
   let enabledKinds: FieldKind[] = fallback.enabledKinds;
   if (Array.isArray(value.enabledKinds)) {
     const selected = new Set(value.enabledKinds.filter(isFieldKind));
+    if (rawVersion < SETTINGS_VERSION && selected.size > 0) {
+      for (const kind of KIND_ORDER) {
+        if (!V1_KINDS.includes(kind)) selected.add(kind);
+      }
+    }
     const ordered = KIND_ORDER.filter((kind) => selected.has(kind));
     if (ordered.length > 0) enabledKinds = ordered;
   }
@@ -75,7 +96,7 @@ export function normalizeSettings(raw: unknown): Settings {
     }
   }
 
-  return { defaultMode, enabledKinds, disabledDomains };
+  return { version: SETTINGS_VERSION, defaultMode, enabledKinds, disabledDomains };
 }
 
 export function isHostDisabled(hostname: string, disabledDomains: readonly string[]): boolean {

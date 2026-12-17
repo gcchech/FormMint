@@ -7,7 +7,7 @@ import {
   type DataMode,
   type FieldKind,
 } from '../shared/kinds';
-import { parseDomainList, type Settings } from '../shared/settings';
+import { parseDomainList, SETTINGS_VERSION, type Settings } from '../shared/settings';
 import { loadSettings, saveSettings } from '../shared/storage';
 
 const modeCards = Array.from(document.querySelectorAll<HTMLElement>('.mode-card'));
@@ -22,6 +22,7 @@ const saveStatus = document.getElementById('save-status') as HTMLDivElement;
 const versionLabel = document.getElementById('version') as HTMLSpanElement;
 
 let settings: Settings = {
+  version: SETTINGS_VERSION,
   defaultMode: 'realistic',
   enabledKinds: [...KIND_ORDER],
   disabledDomains: [],
@@ -49,12 +50,14 @@ function setStatus(text: string, tone: 'saving' | 'ok' | 'error'): void {
 
 function queueSave(next: Settings, okMessage = '已保存'): void {
   settings = {
+    version: SETTINGS_VERSION,
     defaultMode: next.defaultMode,
     enabledKinds: [...next.enabledKinds],
     disabledDomains: [...next.disabledDomains],
   };
   const seq = (saveSeq += 1);
   const snapshot: Settings = {
+    version: settings.version,
     defaultMode: settings.defaultMode,
     enabledKinds: [...settings.enabledKinds],
     disabledDomains: [...settings.disabledDomains],

@@ -5,7 +5,7 @@ export type TextField = HTMLInputElement | HTMLTextAreaElement;
 const SUPPORTED_INPUT_TYPES = new Set(['text', 'search', 'tel', 'email', 'url', 'number']);
 
 const SENSITIVE_TEXT_PATTERN =
-  /密码|验证码|动态码|短信码|口令|信用卡|银行卡号|卡号|password|passcode|one[\s_-]?time|otp|sms[\s_-]?code|verification[\s_-]?code|cvv|cvc|card[\s_-]?number/i;
+  /密码|验证码|动态码|短信码|口令|信用卡|银行卡|储蓄卡|借记卡|贷记卡|支付卡|提款卡|工资卡|银联|credit[\s_-]?card|bank[\s_-]?card|debit[\s_-]?card|master[\s_-]?card|union[\s_-]?pay|\bvisa\b|(?<!会员|就诊|医保|社保|医疗|健康|门禁|积分|学生|图书|借书|公交|交通|加油|员工|住院|门诊|病历)卡号|\bcard[\s_-]?(?:no|number|num)\b|password|passcode|one[\s_-]?time|otp|sms[\s_-]?code|verification[\s_-]?code|cvv|cvc/i;
 
 const NEARBY_CONTAINER_SELECTOR =
   '.el-form-item, .ant-form-item, .form-item, .form-group, .form-field, .field, [role="group"]';

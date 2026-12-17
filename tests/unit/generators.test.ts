@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   computeCreditCodeCheckChar,
   computeIdCardCheckChar,
+  computeVinCheckChar,
   generateValue,
   isValidCreditCode,
   isValidIdCard,
+  isValidVin,
   mulberry32,
 } from '../../src/core/generators';
 import { REGIONS, TEST_NAME_POOL } from '../../src/core/generators/pools';
@@ -12,7 +14,137 @@ import { KIND_ORDER, type FieldKind } from '../../src/shared/kinds';
 
 const rngFor = (seed: number) => mulberry32(seed);
 
+const REALISTIC_PATTERNS: Record<FieldKind, RegExp> = {
+  name: /^[\u4e00-\u9fff]{2,3}$/,
+  mobile: /^1[3-9]\d{9}$/,
+  email: /^[a-z]+\.[a-z]+\d*@example\.(?:com|net|org)$/,
+  idCard: /^\d{17}[\dX]$/,
+  address: /^(?:.+省|北京市|上海市|天津市|重庆市)/,
+  creditCode: /^[0-9A-HJ-NPQRTUWXY]{18}$/,
+  landline: /^0\d{2,3}-[2-8]\d{7}$/,
+  company: /^[\u4e00-\u9fff]+(?:有限公司|有限责任公司|股份有限公司|集团有限公司)$/,
+  jobTitle: /^[\u4e00-\u9fffA-Z ]+$/,
+  industry: /^[\u4e00-\u9fff]+$/,
+  gender: /^(?:男|女)$/,
+  birthDate: /^(?:19[7-9]\d|200[0-3])-\d{2}-\d{2}$/,
+  age: /^(?:1[89]|[2-5]\d|60)$/,
+  ethnicity: /^[\u4e00-\u9fff]+$/,
+  politicalStatus: /^(?:群众|共青团员|中共党员|中共预备党员|民主党派|无党派人士)$/,
+  maritalStatus: /^(?:未婚|已婚|离异|丧偶)$/,
+  education: /^(?:高中|中专|大专|本科|硕士|博士)$/,
+  school: /^[\u4e00-\u9fff]+(?:学院|大学)$/,
+  major: /^[\u4e00-\u9fff]+$/,
+  postalCode: /^\d{6}$/,
+  username: /^[a-z]+_[a-z]+\d{2}$/,
+  qq: /^[1-9]\d{5,9}$/,
+  wechatId: /^[a-z]+_[a-z]+\d{2}$/,
+  website: /^https:\/\/(?:www\.)?example\.(?:com|net|org)(?:\/[a-z]*)?$/,
+  fax: /^0\d{2,3}-[2-8]\d{7}$/,
+  passport: /^E\d{8}$/,
+  hkMacaoPermit: /^C\d{8}$/,
+  bankName:
+    /^(?:中国工商银行|中国农业银行|中国银行|中国建设银行|交通银行|招商银行|浦发银行|中信银行|中国民生银行|兴业银行|平安银行|中国邮政储蓄银行|广发银行|华夏银行|浙商银行|渤海银行)[\u4e00-\u9fff]+支行$/,
+  licensePlate: /^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-HJ-NP-Z](?:[A-HJ-NP-Z0-9]{5}|[DF]\d{5})$/,
+  vin: /^[0-9A-HJ-NPR-Z]{17}$/,
+  date: /^202[0-6]-\d{2}-\d{2}$/,
+  amount: /^\d+\.\d{2}$/,
+  orderNo: /^SO202[4-6](?:0[1-9]|1[0-2])(?:0[1-9]|1\d|2[0-8])\d{8}$/,
+  trackingNo: /^(?:SF|YT|ZT|YD|JD|ST)\d{12}$/,
+  employeeId: /^EMP\d{6}$/,
+  studentId: /^202[0-6]\d{6}$/,
+  examNo: /^\d{12}$/,
+  contractNo: /^HT-202[3-6]-\d{6}$/,
+  invoiceNo: /^\d{8}$/,
+  policyNo: /^POL\d{12}$/,
+  memberNo: /^VIP\d{8}$/,
+  productName: /^[\u4e00-\u9fff]{2,}[\u4e00-\u9fffA-Z]{1,}$/,
+  sku: /^SKU-\d{8}$/,
+  couponCode: /^FM[A-HJ-NP-Z2-9]{4}\d{4}$/,
+  inviteCode: /^INV[A-HJ-NP-Z2-9]{5}$/,
+  flightNo: /^(?:CA|MU|CZ|HU|ZH|MF|SC|3U|9C|HO|GS|JD|KN|BK|OQ|PN|UQ|EU|GJ|KY)\d{3,4}$/,
+  trainNo: /^[GDCZTK]\d{1,4}$/,
+  roomNo: /^(?:[1-9]|1\d|2[0-8])(?:0[1-9]|1\d|2[0-8])$/,
+  medicalCardNo: /^\d{10}$/,
+  socialSecurityNo: /^\d{12}$/,
+  uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+  ip: /^(?:192\.0\.2|198\.51\.100|203\.0\.113)\.(?:[1-9]\d?|1\d\d|2[0-4]\d|25[0-4])$/,
+  mac: /^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/,
+};
+
+const EXPECTED_TEST_PATTERNS: Record<FieldKind, RegExp> = {
+  name: /^(?:测试用户甲|测试用户乙|测试用户丙|测试用户丁|演示联系人)$/,
+  mobile: /^00000000000$/,
+  email: /^test\.[a-z]+\.[a-z]+\d+@example\.test$/,
+  idCard: /^TEST-ID-\d{6}$/,
+  address: /^测试省测试市测试区测试路1号$/,
+  creditCode: /^TEST-USCC-\d{6}$/,
+  landline: /^000-00000000$/,
+  company: /^测试科技有限公司$/,
+  jobTitle: /^测试岗位$/,
+  industry: /^测试行业$/,
+  gender: /^测试性别$/,
+  birthDate: /^1900-01-01$/,
+  age: /^0$/,
+  ethnicity: /^测试民族$/,
+  politicalStatus: /^测试政治面貌$/,
+  maritalStatus: /^测试婚姻状况$/,
+  education: /^测试学历$/,
+  school: /^测试学院$/,
+  major: /^测试专业$/,
+  postalCode: /^000000$/,
+  username: /^testuser_000001$/,
+  qq: /^TEST-QQ-000001$/,
+  wechatId: /^TEST-WX-000001$/,
+  website: /^https:\/\/test\.example\.test$/,
+  fax: /^000-00000000$/,
+  passport: /^TEST-PASSPORT-000001$/,
+  hkMacaoPermit: /^TEST-PERMIT-000001$/,
+  bankName: /^测试银行测试支行$/,
+  licensePlate: /^测A00000$/,
+  vin: /^TESTVIN0000000000$/,
+  date: /^0000-00-00$/,
+  amount: /^0\.00$/,
+  orderNo: /^TEST-ORDER-000001$/,
+  trackingNo: /^TEST-TRACK-000001$/,
+  employeeId: /^TEST-EMP-000001$/,
+  studentId: /^TEST-STU-000001$/,
+  examNo: /^TEST-EXAM-000001$/,
+  contractNo: /^TEST-CONTRACT-000001$/,
+  invoiceNo: /^TEST-INV-000001$/,
+  policyNo: /^TEST-POLICY-000001$/,
+  memberNo: /^TEST-MEMBER-000001$/,
+  productName: /^测试商品$/,
+  sku: /^TEST-SKU-000001$/,
+  couponCode: /^TEST-COUPON$/,
+  inviteCode: /^TEST-INVITE$/,
+  flightNo: /^TEST-FLIGHT$/,
+  trainNo: /^TEST-TRAIN$/,
+  roomNo: /^0000$/,
+  medicalCardNo: /^TEST-MED-000001$/,
+  socialSecurityNo: /^TEST-SOCIAL-000001$/,
+  uuid: /^00000000-0000-4000-8000-000000000000$/,
+  ip: /^0\.0\.0\.0$/,
+  mac: /^00:00:00:00:00:00$/,
+};
+
+function expectValidDate(value: string): void {
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  expect(date.getFullYear()).toBe(year);
+  expect(date.getMonth()).toBe(month - 1);
+  expect(date.getDate()).toBe(day);
+}
+
 describe('generators - realistic mode', () => {
+  it('generates a realistic value matching the expected format for every kind', () => {
+    for (const kind of KIND_ORDER) {
+      for (let seed = 1; seed <= 120; seed += 1) {
+        const value = generateValue(kind, { mode: 'realistic', rng: rngFor(seed) });
+        expect(value, kind).toMatch(REALISTIC_PATTERNS[kind]);
+      }
+    }
+  });
+
   it('generates format-valid mobile numbers', () => {
     for (let seed = 1; seed <= 300; seed += 1) {
       const value = generateValue('mobile', { mode: 'realistic', rng: rngFor(seed) });
@@ -79,6 +211,29 @@ describe('generators - realistic mode', () => {
     }
   });
 
+  it('generates VINs with a valid ISO 3779 check digit', () => {
+    for (let seed = 1; seed <= 300; seed += 1) {
+      const value = generateValue('vin', { mode: 'realistic', rng: rngFor(seed) });
+      expect(value).toMatch(/^[0-9A-HJ-NPR-Z]{17}$/);
+      expect(isValidVin(value)).toBe(true);
+      expect(computeVinCheckChar(value)).toBe(value[8]);
+    }
+  });
+
+  it('matches known VIN check characters', () => {
+    expect(computeVinCheckChar('1M8GDM9AXKP042788')).toBe('X');
+    expect(isValidVin('1M8GDM9AXKP042788')).toBe(true);
+    expect(isValidVin('1M8GDM9AXKP042789')).toBe(false);
+  });
+
+  it('generates valid calendar dates for birthDate and date', () => {
+    for (const kind of ['birthDate', 'date'] as const) {
+      for (let seed = 1; seed <= 200; seed += 1) {
+        expectValidDate(generateValue(kind, { mode: 'realistic', rng: rngFor(seed) }));
+      }
+    }
+  });
+
   it('is deterministic when given the same seeded RNG', () => {
     for (const kind of KIND_ORDER) {
       const first = generateValue(kind, { mode: 'realistic', rng: rngFor(2026) });
@@ -94,27 +249,21 @@ describe('generators - realistic mode', () => {
 });
 
 describe('generators - explicit test mode', () => {
-  it('produces clearly recognizable test values', () => {
-    const seeds: Record<FieldKind, number> = {
-      name: 1,
-      mobile: 2,
-      email: 3,
-      idCard: 4,
-      address: 5,
-      creditCode: 6,
-      landline: 7,
-    };
+  it('produces clearly recognizable test values for every kind', () => {
+    for (const kind of KIND_ORDER) {
+      for (let seed = 1; seed <= 30; seed += 1) {
+        const value = generateValue(kind, { mode: 'test', rng: rngFor(seed) });
+        expect(value, kind).toMatch(EXPECTED_TEST_PATTERNS[kind]);
+      }
+    }
+    expect(TEST_NAME_POOL).toContain(generateValue('name', { mode: 'test', rng: rngFor(1) }));
+  });
 
-    expect(TEST_NAME_POOL).toContain(generateValue('name', { mode: 'test', rng: rngFor(seeds.name) }));
-    expect(generateValue('mobile', { mode: 'test', rng: rngFor(seeds.mobile) })).toBe('00000000000');
-    expect(generateValue('landline', { mode: 'test', rng: rngFor(seeds.landline) })).toBe('000-00000000');
-    expect(generateValue('email', { mode: 'test', rng: rngFor(seeds.email) })).toMatch(
-      /^test\.[a-z]+\.[a-z]+\d+@example\.test$/,
-    );
-    expect(generateValue('idCard', { mode: 'test', rng: rngFor(seeds.idCard) })).toMatch(/^TEST-ID-\d{6}$/);
-    expect(generateValue('address', { mode: 'test', rng: rngFor(seeds.address) })).toContain('测试');
-    expect(generateValue('creditCode', { mode: 'test', rng: rngFor(seeds.creditCode) })).toMatch(
-      /^TEST-USCC-\d{6}$/,
-    );
+  it('is deterministic when given the same seeded RNG in test mode', () => {
+    for (const kind of KIND_ORDER) {
+      const first = generateValue(kind, { mode: 'test', rng: rngFor(77) });
+      const second = generateValue(kind, { mode: 'test', rng: rngFor(77) });
+      expect(second).toBe(first);
+    }
   });
 });

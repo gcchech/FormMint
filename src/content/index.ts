@@ -202,7 +202,7 @@ function main(): void {
       row.dataset.index = String(index);
       row.setAttribute('aria-selected', 'false');
 
-      const indexBadge = createElement('span', 'fm-index', String(index + 1));
+      const indexBadge = createElement('span', 'fm-index', index < 9 ? String(index + 1) : '·');
       const main = createElement('div', 'fm-row-main');
       const top = createElement('div', 'fm-row-top');
       top.append(createElement('span', 'fm-row-label', item.label));

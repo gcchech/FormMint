@@ -100,3 +100,118 @@ export const STREETS: readonly string[] = [
 export const BUILDING_NAMES: readonly string[] = [
   '云帆中心', '青创大厦', '嘉木广场', '星河中心', '知行大厦', '望舒广场', '文澜中心', '清和商务楼',
 ];
+
+export const COMPANY_BRANDS: readonly string[] = [
+  '云帆', '星河', '青禾', '嘉木', '知行', '望舒', '文澜', '清和', '星澜', '景明',
+  '远航', '启明', '博远', '晟景', '沐远', '安禾', '恒川', '睿达', '思源', '明德',
+];
+
+export const COMPANY_INDUSTRIES: readonly string[] = [
+  '科技', '网络', '信息', '数据', '软件', '智能', '电子', '生物', '医药', '新能源',
+  '环保', '文化', '教育', '咨询', '贸易', '物流', '实业', '制造', '金融', '医疗',
+];
+
+export const COMPANY_SUFFIXES: readonly string[] = [
+  '有限公司',
+  '有限责任公司',
+  '股份有限公司',
+  '集团有限公司',
+];
+
+export const JOB_TITLES: readonly string[] = [
+  '产品经理', '前端开发工程师', '后端开发工程师', '测试工程师', '项目经理', 'UI 设计师',
+  '交互设计师', '运营专员', '市场经理', '销售经理', '人事专员', '财务经理', '行政助理',
+  '会计', '法务专员', '采购经理', '客服主管', '数据分析师', '算法工程师', '运维工程师',
+  '销售代表', '品牌经理', '招聘专员', '商务经理',
+];
+
+export const INDUSTRIES: readonly string[] = [
+  '互联网', '电子商务', '软件开发', '信息技术服务', '金融', '银行', '保险', '制造业',
+  '零售', '物流运输', '教育', '医疗健康', '房地产', '建筑工程', '餐饮', '酒店旅游',
+  '文化传媒', '广告营销', '新能源', '环保', '汽车', '电子半导体', '通信', '政府公共事业',
+];
+
+export const ETHNICITY_GROUPS: readonly string[] = [
+  '回族', '满族', '壮族', '苗族', '彝族', '蒙古族', '藏族', '维吾尔族', '朝鲜族', '侗族',
+  '瑶族', '白族', '土家族',
+];
+
+export const POLITICAL_STATUSES: readonly string[] = [
+  '群众',
+  '群众',
+  '共青团员',
+  '共青团员',
+  '中共党员',
+  '中共党员',
+  '中共预备党员',
+  '民主党派',
+  '无党派人士',
+];
+
+export const MARITAL_STATUSES: readonly string[] = [
+  '未婚', '未婚', '未婚', '已婚', '已婚', '离异', '丧偶',
+];
+
+export const EDUCATION_LEVELS: readonly string[] = [
+  '高中', '中专', '大专', '大专', '本科', '本科', '本科', '硕士', '硕士', '博士',
+];
+
+export const SCHOOL_TYPES: readonly string[] = [
+  '理工', '师范', '财经', '科技', '工商', '外国语', '艺术', '医学', '农业', '政法', '人文', '信息',
+];
+
+export const SCHOOL_SUFFIXES: readonly string[] = ['学院', '大学'];
+
+export const MAJORS: readonly string[] = [
+  '计算机科学与技术', '软件工程', '信息安全', '人工智能', '数据科学与大数据技术',
+  '电子信息工程', '通信工程', '自动化', '机械设计制造及其自动化', '会计学', '财务管理',
+  '金融学', '国际经济与贸易', '市场营销', '工商管理', '人力资源管理', '汉语言文学',
+  '英语', '法学', '临床医学', '护理学', '视觉传达设计', '环境设计', '土木工程', '药学',
+  '教育学', '心理学',
+];
+
+export const POSTAL_PREFIXES: readonly string[] = [
+  '100', '200', '300', '400', '050', '030', '110', '130', '150', '210', '310', '230',
+  '350', '330', '250', '450', '430', '410', '510', '530', '570', '610', '550', '650',
+  '710', '730', '810', '750', '830', '010', '020',
+];
+
+export const BANK_NAMES: readonly string[] = [
+  '中国工商银行', '中国农业银行', '中国银行', '中国建设银行', '交通银行', '招商银行',
+  '浦发银行', '中信银行', '中国民生银行', '兴业银行', '平安银行', '中国邮政储蓄银行',
+  '广发银行', '华夏银行', '浙商银行', '渤海银行',
+];
+
+export const BANK_BRANCHES: readonly string[] = [
+  '西湖支行', '高新支行', '城东支行', '城西支行', '开发区支行', '人民路支行',
+  '中心支行', '滨江支行', '科技园支行', '解放路支行',
+];
+
+export const LICENSE_PLATE_PROVINCES: readonly string[] = [
+  '京', '津', '沪', '渝', '冀', '豫', '云', '辽', '黑', '湘', '皖', '鲁', '新', '苏',
+  '浙', '赣', '鄂', '桂', '甘', '晋', '蒙', '陕', '吉', '闽', '贵', '粤', '青', '藏',
+  '川', '宁', '琼',
+];
+
+export const VIN_WMI: readonly string[] = [
+  'LSV', 'LFM', 'LVS', 'LSG', 'LZW', 'LDC', 'LGB', 'LJD', 'LHG', 'LFV', 'LTV',
+];
+
+export const AIRLINE_CODES: readonly string[] = [
+  'CA', 'MU', 'CZ', 'HU', 'ZH', 'MF', 'SC', '3U', '9C', 'HO', 'GS', 'JD', 'KN', 'BK',
+  'OQ', 'PN', 'UQ', 'EU', 'GJ', 'KY',
+];
+
+export const TRAIN_PREFIXES: readonly string[] = ['G', 'D', 'C', 'Z', 'T', 'K'];
+
+export const PRODUCT_BRANDS: readonly string[] = [
+  '云杉', '青禾', '星澜', '望舒', '知行', '澄心', '初晴', '木棉', '南乔', '时雨', '景明', '和风',
+];
+
+export const PRODUCT_ITEMS: readonly string[] = [
+  '无线蓝牙耳机', '机械键盘', '便携充电宝', '保温杯', '双肩背包', '空气炸锅', '电动牙刷',
+  '瑜伽垫', '护眼台灯', '智能手环', '纯棉T恤', '陶瓷马克杯', '加湿器', '蓝牙音箱',
+  '移动硬盘', '人体工学椅', '桌面收纳盒', '折叠雨伞', '运动水壶', '香薰机',
+];
+
+export const IP_DOC_PREFIXES: readonly string[] = ['192.0.2', '198.51.100', '203.0.113'];

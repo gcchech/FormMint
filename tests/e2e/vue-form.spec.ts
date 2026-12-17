@@ -329,3 +329,63 @@ test('仅暴露 browser 命名空间的宿主环境也能正常填充并同步�
   const value = await input.inputValue();
   await expect.poll(async () => (await readState(page)).form.mobile).toBe(value);
 });
+
+test('扩展类型：面板识别并填入公司名称/开户行/车架号/会员卡号，银行卡号仍被保护', async ({ page }) => {
+  await openDemo(page);
+  await page.evaluate(() => {
+    const container = document.createElement('div');
+    container.id = 'extra-fields';
+    container.style.cssText =
+      'position: fixed; top: 16px; left: 16px; z-index: 50; width: 280px; padding: 10px; background: #fff; border: 1px solid #dbe3e9; border-radius: 12px; display: flex; flex-direction: column; gap: 8px;';
+    container.innerHTML = `
+      <div class="el-form-item">
+        <label class="el-form-item__label">公司名称</label>
+        <input id="extra-company" autocomplete="off" />
+      </div>
+      <div class="el-form-item">
+        <label class="el-form-item__label">开户行</label>
+        <input id="extra-bank" autocomplete="off" />
+      </div>
+      <div class="el-form-item">
+        <label class="el-form-item__label">车架号</label>
+        <input id="extra-vin" autocomplete="off" />
+      </div>
+      <div class="el-form-item">
+        <label class="el-form-item__label">会员卡号</label>
+        <input id="extra-member" autocomplete="off" />
+      </div>
+      <div class="el-form-item">
+        <label class="el-form-item__label">银行卡号</label>
+        <input id="extra-bank-card" autocomplete="off" />
+      </div>
+    `;
+    document.body.append(container);
+  });
+
+  const cases = [
+    { input: '#extra-company', kind: 'company', pattern: /(?:有限公司|有限责任公司|股份有限公司|集团有限公司)$/ },
+    { input: '#extra-bank', kind: 'bankName', pattern: /支行$/ },
+    { input: '#extra-vin', kind: 'vin', pattern: /^[0-9A-HJ-NPR-Z]{17}$/ },
+    { input: '#extra-member', kind: 'memberNo', pattern: /^VIP\d{8}$/ },
+  ];
+
+  for (const entry of cases) {
+    const input = page.locator(entry.input);
+    await input.click();
+    await openPicker(page);
+    const panel = page.locator('.fm-panel.fm-visible');
+    await expect(panel).toBeVisible();
+    const firstRow = panel.locator('.fm-row').first();
+    await expect(firstRow).toHaveAttribute('data-kind', entry.kind);
+    await expect(firstRow).toContainText('推荐');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => await input.inputValue()).toMatch(entry.pattern);
+  }
+
+  const bankCard = page.locator('#extra-bank-card');
+  await bankCard.click();
+  await openPicker(page);
+  await expect(page.locator('.fm-toast.fm-visible')).toContainText('敏感字段不会被填充');
+  await expect(page.locator('.fm-panel')).toHaveCount(0);
+  await expect(bankCard).toHaveValue('');
+});

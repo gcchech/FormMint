@@ -195,6 +195,8 @@
 .fm-list {
   display: flex;
   flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
   gap: 2px;
   padding: 2px 8px 8px;
   overflow-y: auto;
