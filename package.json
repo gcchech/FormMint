@@ -3,19 +3,24 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "FormMint - 为开发、测试与演示场景快速生成并填入合成表单数据的 Chrome 扩展",
+  "description": "FormMint - 为开发、测试与演示场景快速生成并填入合成表单数据的浏览器扩展（Chrome / Edge / Firefox / Safari）",
   "license": "MIT",
   "scripts": {
     "icons": "node scripts/generate-icons.mjs",
-    "build": "node scripts/build.mjs",
-    "dev": "node scripts/build.mjs --watch",
+    "build": "node scripts/build.mjs --target=chromium",
+    "build:chromium": "node scripts/build.mjs --target=chromium",
+    "build:firefox": "node scripts/build.mjs --target=firefox",
+    "build:safari": "node scripts/build.mjs --target=safari",
+    "build:all": "node scripts/build.mjs --all",
+    "dev": "node scripts/build.mjs --watch --target=chromium",
+    "dev:firefox": "node scripts/build.mjs --watch --target=firefox",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "demo": "vite --config demo/vite.config.ts",
     "demo:test": "vite --config demo/vite.config.ts --port 4173 --strictPort",
     "test:e2e": "npm run build && playwright test",
-    "package": "npm run build && node scripts/package.mjs"
+    "package": "node scripts/build.mjs --all && node scripts/package.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

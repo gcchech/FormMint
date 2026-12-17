@@ -8,8 +8,10 @@ interface FormState {
   nativeForm: Record<string, string>;
 }
 
-async function installChromeMock(page: Page): Promise<void> {
-  await page.addInitScript(() => {
+type ExtensionNamespace = 'chrome' | 'browser';
+
+async function installChromeMock(page: Page, namespace: ExtensionNamespace = 'chrome'): Promise<void> {
+  await page.addInitScript((namespace) => {
     const store: Record<string, unknown> = {};
     const listeners: Array<
       (message: unknown, sender: unknown, sendResponse: (response?: unknown) => void) => void
@@ -55,19 +57,19 @@ async function installChromeMock(page: Page): Promise<void> {
       },
     };
     try {
-      Object.defineProperty(window, 'chrome', {
+      Object.defineProperty(window, namespace, {
         value: chromeMock,
         configurable: true,
         writable: true,
       });
     } catch {
-      w.chrome = chromeMock;
+      w[namespace] = chromeMock;
     }
-  });
+  }, namespace);
 }
 
-async function openDemo(page: Page): Promise<void> {
-  await installChromeMock(page);
+async function openDemo(page: Page, namespace: ExtensionNamespace = 'chrome'): Promise<void> {
+  await installChromeMock(page, namespace);
   await page.goto('/');
   await page.waitForSelector('[data-field="mobile"] input');
   await page.addScriptTag({ path: contentScriptPath });
@@ -313,4 +315,17 @@ test('密码等敏感字段受保护，未聚焦输入框时给出提示', async
   await openPicker(page);
   await expect(page.locator('.fm-toast.fm-visible')).toContainText('请先把光标放在输入框中');
   await expect(page.locator('.fm-panel')).toHaveCount(0);
+});
+
+test('仅暴露 browser 命名空间的宿主环境也能正常填充并同步状态', async ({ page }) => {
+  await openDemo(page, 'browser');
+  const input = page.locator('[data-field="mobile"] input');
+  await input.click();
+  await directFill(page, 'mobile');
+
+  await expect
+    .poll(async () => await input.inputValue())
+    .toMatch(/^1[3-9]\d{9}$/);
+  const value = await input.inputValue();
+  await expect.poll(async () => (await readState(page)).form.mobile).toBe(value);
 });

@@ -2,6 +2,7 @@
 import cssText from './palette.css';
 import { generateValue } from '../core/generators';
 import { inferField, type FieldContext } from '../core/inference';
+import { ext } from '../shared/browser';
 import {
   KIND_META,
   isContentMessage,
@@ -615,7 +616,7 @@ function main(): void {
     }
   }
 
-  chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
+  ext.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
     if (!isContentMessage(message)) return false;
     handleMessage(message);
     sendResponse({ ok: true });

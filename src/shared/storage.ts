@@ -1,3 +1,4 @@
+import { ext } from './browser';
 import {
   SETTINGS_STORAGE_KEY,
   cloneDefaultSettings,
@@ -7,7 +8,7 @@ import {
 
 export async function loadSettings(): Promise<Settings> {
   try {
-    const stored = await chrome.storage.sync.get(SETTINGS_STORAGE_KEY);
+    const stored = await ext.storage.sync.get(SETTINGS_STORAGE_KEY);
     return normalizeSettings(stored[SETTINGS_STORAGE_KEY]);
   } catch {
     return cloneDefaultSettings();
@@ -16,6 +17,6 @@ export async function loadSettings(): Promise<Settings> {
 
 export async function saveSettings(settings: Settings): Promise<Settings> {
   const normalized = normalizeSettings(settings);
-  await chrome.storage.sync.set({ [SETTINGS_STORAGE_KEY]: normalized });
+  await ext.storage.sync.set({ [SETTINGS_STORAGE_KEY]: normalized });
   return normalized;
 }

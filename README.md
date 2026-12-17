@@ -1,6 +1,8 @@
 # FormMint
 
-为开发、测试与演示场景快速生成并填入**合成表单数据**的 Chrome 扩展（Manifest V3）——纯本地运行、开源可审计，并优先保证 **Vue 3 / Element Plus** 表单的 `v-model` 状态同步。
+为开发、测试与演示场景快速生成并填入**合成表单数据**的浏览器扩展（Manifest V3）——纯本地运行、开源可审计，并优先保证 **Vue 3 / Element Plus** 表单的 `v-model` 状态同步。
+
+目前已适配 **Chrome / Edge / Brave / Opera 等 Chromium 内核浏览器**，并从同一份源码生成 **Firefox** 与 **Safari** 构建产物（详见[安装](#安装)与[浏览器兼容性](#浏览器兼容性)）。
 
 ![FormMint 面板](docs/screenshots/palette.png)
 
@@ -33,14 +35,21 @@
 
 ```bash
 npm install
-npm run build
-npm run package
+npm run build:all   # 生成 dist/、dist-firefox/、dist-safari/
+npm run package     # 额外生成 release/formmint-v0.1.0-{chromium,firefox,safari}.zip
 ```
 
-- `dist/` 为可直接加载的扩展目录。
-- `npm run package` 会额外生成 `release/formmint-v0.1.0.zip`。
+也可以只构建单个平台：`npm run build`（等同 `build:chromium`）、`npm run build:firefox`、`npm run build:safari`。
 
-在 Chrome 中打开 `chrome://extensions` → 开启右上角「开发者模式」→ 点击「加载已解压的扩展程序」→ 选择 `dist/` 目录（或解压后的 zip 目录）。
+### 浏览器兼容性
+
+| 平台 | 构建产物 | 加载方式 | 说明 |
+| --- | --- | --- | --- |
+| Chromium 内核（Chrome 116+ / Edge / Brave / Opera / 360 等） | `dist/` | 打开 `chrome://extensions` 或 `edge://extensions` → 开启「开发者模式」→「加载已解压的扩展程序」→ 选择 `dist/`（或解压后的 zip） | 主发布目标，CI 中通过真实 Chromium 扩展加载与 E2E 验证 |
+| Firefox 140+ | `dist-firefox/` | 打开 `about:debugging#/runtime/this-firefox` →「临时载入附加组件」→ 选择 `dist-firefox/manifest.json` | 使用事件页（`background.scripts`）与 Gecko 扩展配置；临时载入在重启后失效，长期安装需通过 [web-ext](https://extensionworkshop.com/documentation/develop/web-ext-command-reference/) 签名或上传 AMO 审核 |
+| Safari 16.4+（macOS） | `dist-safari/` | 在 macOS 上运行 `xcrun safari-web-extension-converter dist-safari` 生成 Xcode 工程，再从 Xcode 构建运行 | 转换、签名与分发依赖 macOS / Xcode，无法在 Windows 或 Linux 上完成；本地开发可在 Safari「开发」菜单中开启「允许未签名的扩展」，发布需 Apple 开发者签名 |
+
+同一份构建产物也适用于其他 Chromium 内核浏览器：在扩展管理页（如 `edge://extensions`、`brave://extensions`、`chrome://extensions`）开启开发者模式后加载 `dist/` 即可。
 
 安装后即可使用：内容脚本按需注入，无需刷新已打开的标签页。点击扩展图标会直接在当前页打开面板；在扩展图标右键菜单或扩展详情页可进入「选项」打开设置页。
 
@@ -51,7 +60,7 @@ npm run package
 3. 选择推荐类型或任意类型，按 `Enter`（或数字键 / 鼠标点击）填入。
 4. 也可以直接按 `Alt+1` / `Alt+2` / `Alt+3`（Linux 上为 `Alt+Shift+1` / `Alt+Shift+2` / `Alt+Shift+3`）直填手机号、邮箱、身份证号。
 
-> 面板默认使用 `Alt+S`：实测部分 Chrome 版本会直接拦截 `Alt+G`，导致扩展收不到命令。若快捷键无效或与其他扩展/系统快捷键冲突，请到 `chrome://extensions/shortcuts` 重新分配。macOS 上 `Alt` 对应 `Option` 键，可按需改成其他组合。
+> 面板默认使用 `Alt+S`：实测部分 Chrome 版本会直接拦截 `Alt+G`，导致扩展收不到命令。若快捷键无效或与其他扩展/系统快捷键冲突，请到浏览器的快捷键管理页重新分配（Chrome 为 `chrome://extensions/shortcuts`，Firefox 为 `about:addons` 齿轮菜单中的「管理扩展快捷键」，Safari 在 Safari 设置的「扩展」中管理；设置页的「管理快捷键」按钮会自动跳转到对应入口）。macOS 上 `Alt` 对应 `Option` 键，可按需改成其他组合。
 
 ## Vue 表单兼容性
 
@@ -87,40 +96,43 @@ npm run demo   # 打开 http://127.0.0.1:5173，加载扩展后即可手动验�
 ## 开发
 
 ```bash
-npm run dev        # 监听构建 dist/（改动后需在 chrome://extensions 点击刷新）
+npm run dev        # 监听构建 dist/（改动后需在扩展管理页点击刷新）
+npm run dev:firefox # 监听构建 dist-firefox/
 npm run demo       # 启动 Vue 验证台 http://127.0.0.1:5173
 npm run typecheck  # TypeScript 类型检查
-npm test           # Vitest 单元测试（字段推断 / 生成器 / 设置）
-npm run test:e2e   # 构建并运行 Playwright E2E（需先 npx playwright install chromium）
+npm test           # Vitest 单元测试（字段推断 / 生成器 / 设置 / 多平台 manifest）
+npm run test:e2e   # 构建 dist/ 并运行 Playwright E2E（需先 npx playwright install chromium）
 npm run icons      # 重新生成 public/icons/*.png
-npm run package    # 构建并打包 release/formmint-vX.Y.Z.zip
+npm run build:all  # 生成 Chromium / Firefox / Safari 三套产物
+npm run package    # 构建全部平台并打包 release/formmint-vX.Y.Z-{chromium,firefox,safari}.zip
 ```
 
 ### 测试覆盖
 
-- **单元测试**（`tests/unit`）：字段推断评分与来源权重、7 类生成器格式与校验位、测试模式标记、设置规范化与域名匹配。
+- **单元测试**（`tests/unit`）：字段推断评分与来源权重、7 类生成器格式与校验位、测试模式标记、设置规范化与域名匹配、三平台 manifest 生成（Chromium `service_worker` / Firefox `gecko` 配置 / Safari 事件页）。
 - **E2E — Vue 表单**（`tests/e2e/vue-form.spec.ts`）：真实 Chromium 中运行 Vite + Vue 3 + Element Plus 验证台，加载构建产物 `dist/content.js`，验证：
   - 字段识别推荐、面板定位（右侧展示 / 右侧空间不足时翻转左侧 / 视口约束）、焦点保持；
   - `Enter` 填入后 Element Plus 字段值与 Vue 状态同步、撤销；
   - `Tab` 切换模式、`R` 重新生成、数字键快速选择；
   - 全部 7 类直填在 Element Plus 表单中的 `v-model` 同步，以及原生 Vue `input` 的状态同步；
+  - 仅暴露 `browser` 命名空间（Firefox / Safari 风格）的宿主环境下同样可正常填充；
   - 测试模式、停用类型、禁用域名、敏感字段保护与未聚焦提示。
 - **E2E — 扩展加载**（`tests/e2e/extension.spec.ts`）：以持久化上下文加载 `dist/`，检查 service worker、manifest 快捷键注册、设置页渲染与自动保存。
 
 ### 目录结构
 
 ```text
-public/                 manifest.json 与图标
+public/                 manifest.json 与图标（manifest 源模板）
 src/
-  background/           MV3 service worker：监听图标点击与快捷键，按需注入内容脚本
+  background/           后台脚本：监听图标点击与快捷键，按需注入内容脚本（Chromium 为 service worker，Firefox / Safari 为事件页）
   content/              内容脚本：Shadow DOM 面板、键盘交互、模板/Toast UI、Vue 兼容填值
   core/                 字段推断规则、可复现 RNG、合成数据生成器与数据池
   options/              设置页
-  shared/               类型元数据、消息定义、设置规范化与存储封装
+  shared/               类型元数据、消息定义、设置规范化与存储封装、浏览器 API 适配（browser.ts）
 demo/                   Vue 3 + Element Plus 表单验证台（Vite）
 tests/                  unit / e2e 测试
 docs/screenshots/       README 截图
-scripts/                构建、图标生成、打包脚本
+scripts/                构建、图标生成、打包脚本，以及按平台生成 manifest 的 manifest.mjs
 ```
 
 ## 已知限制
@@ -131,7 +143,9 @@ scripts/                构建、图标生成、打包脚本
 - 字段类型识别为启发式规则，仅影响推荐排序；面板始终展示所有已启用类型，可手动选择。
 - 敏感字段保护基于 `type`、标签、`name`/`id`、`autocomplete` 等元数据的启发式判断，不能作为安全边界。
 - 拟真模式只保证本地格式与校验位合法，生成的是**虚构合成数据**，不代表真实主体存在，也不保证通过任何真实业务系统的风控或实名核验。
-- 快捷键行为受 Chrome 与操作系统限制；`Tab` 在面板内被用于切换模式并会阻止焦点移出当前字段，如遇页面快捷键冲突请关闭面板后再操作。
+- 快捷键行为受浏览器与操作系统限制；`Tab` 在面板内被用于切换模式并会阻止焦点移出当前字段，如遇页面快捷键冲突请关闭面板后再操作。
+- 自动化测试（单元测试与 Playwright E2E）仅在 Chromium 中运行；Firefox 与 Safari 共用同一份源码并通过 `browser`/`chrome` API 适配层与平台化 manifest 生成，但尚未纳入真实浏览器自动化测试，不同版本的浏览器行为可能存在差异。
+- Safari 产物需要自行在 macOS 上用 Xcode 转换、签名与分发；Firefox 长期安装需要 AMO 签名。仓库不包含这些平台特定的签名证书与工程文件。
 
 ## 参与贡献
 

@@ -1,3 +1,4 @@
+import { ext, getBrowserFlavor, getShortcutsPageUrl } from '../shared/browser';
 import {
   COMMAND_DEFS,
   KIND_META,
@@ -16,6 +17,7 @@ const kindError = document.getElementById('kind-error') as HTMLParagraphElement;
 const domainInput = document.getElementById('disabled-domains') as HTMLTextAreaElement;
 const shortcutList = document.getElementById('shortcut-list') as HTMLDivElement;
 const shortcutsButton = document.getElementById('open-shortcuts') as HTMLButtonElement;
+const shortcutHint = document.getElementById('shortcut-hint') as HTMLParagraphElement;
 const saveStatus = document.getElementById('save-status') as HTMLDivElement;
 const versionLabel = document.getElementById('version') as HTMLSpanElement;
 
@@ -161,8 +163,10 @@ function flushDomains(): void {
 async function refreshShortcuts(): Promise<void> {
   let shortcutMap = new Map<string, string>();
   try {
-    const commands = await chrome.commands.getAll();
-    shortcutMap = new Map(commands.map((command) => [command.name ?? '', command.shortcut ?? ''] as const));
+    if (ext.commands?.getAll) {
+      const commands = await ext.commands.getAll();
+      shortcutMap = new Map(commands.map((command) => [command.name ?? '', command.shortcut ?? ''] as const));
+    }
   } catch (error) {
     console.warn('[FormMint] 无法读取快捷键', error);
   }
@@ -227,7 +231,9 @@ function bindEvents(): void {
   });
 
   shortcutsButton.addEventListener('click', () => {
-    void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }).catch((error: unknown) => {
+    const url = getShortcutsPageUrl();
+    if (!url) return;
+    void ext.tabs.create({ url }).catch((error: unknown) => {
       console.warn('[FormMint] 无法打开快捷键页面', error);
       setStatus('无法打开快捷键页面', 'error');
     });
@@ -238,9 +244,22 @@ function bindEvents(): void {
   });
 }
 
+function applyBrowserUi(): void {
+  const flavor = getBrowserFlavor();
+  if (flavor === 'firefox') {
+    shortcutHint.textContent =
+      'Firefox 只允许预置少量建议快捷键（当前预置面板 Alt+S、手机 Alt+1、邮箱 Alt+2、身份证 Alt+3；Linux 上数字键被浏览器占用，对应为 Alt+Shift+1、Alt+Shift+2、Alt+Shift+3）。点击「管理快捷键」打开附加组件管理器，在齿轮菜单中选择「管理扩展快捷键」。修改后返回本页会自动刷新。';
+  } else if (flavor === 'safari') {
+    shortcutsButton.hidden = true;
+    shortcutHint.textContent =
+      '快捷键由 Safari 统一管理，请在 Safari 设置的「扩展」中查看与修改，修改后返回本页会自动刷新。';
+  }
+}
+
 async function init(): Promise<void> {
+  applyBrowserUi();
   try {
-    versionLabel.textContent = `v${chrome.runtime.getManifest().version}`;
+    versionLabel.textContent = `v${ext.runtime.getManifest().version}`;
   } catch {
     // Keep the static version label when the manifest is unavailable.
   }

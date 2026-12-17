@@ -22,13 +22,13 @@ FormMint 是纯本地运行的开发者工具，用于在开发、测试与演�
 
 ## 保存了什么
 
-仅通过 `chrome.storage.sync` 保存设置项：
+仅通过浏览器扩展的 `storage.sync`（Chromium 为 `chrome.storage.sync`，Firefox / Safari 为 `browser.storage.sync`）保存设置项：
 
 - `defaultMode`：默认数据风格（`realistic` / `test`）；
 - `enabledKinds`：启用的数据类型列表；
 - `disabledDomains`：禁用域名列表。
 
-不保存任何填入记录、页面 URL 历史或生成值。禁用域名使用浏览器的同步存储机制，若您登录并开启 Chrome 同步，这些设置会按 Chrome 自身规则在同账号设备间同步。
+不保存任何填入记录、页面 URL 历史或生成值。禁用域名使用浏览器的同步存储机制，若您登录并开启浏览器账号同步（如 Chrome 同步、Firefox Sync、iCloud 钥匙串/ Safari 扩展同步等），这些设置会按对应浏览器自身规则在同账号设备间同步。
 
 ## 第三方
 
