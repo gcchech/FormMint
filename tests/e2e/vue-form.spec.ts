@@ -330,6 +330,118 @@ test('仅暴露 browser 命名空间的宿主环境也能正常填充并同步�
   await expect.poll(async () => (await readState(page)).form.mobile).toBe(value);
 });
 
+test('长文本：textarea 推荐并填入多段文案，空文本域优先展示长文本，单行输入自动压平', async ({ page }) => {
+  await openDemo(page);
+  await page.evaluate(() => {
+    const container = document.createElement('div');
+    container.id = 'long-text-fields';
+    container.style.cssText =
+      'position: fixed; top: 16px; left: 16px; z-index: 50; width: 420px; padding: 10px; background: #fff; border: 1px solid #dbe3e9; border-radius: 12px; display: flex; flex-direction: column; gap: 8px;';
+    container.innerHTML = `
+      <div class="el-form-item">
+        <label class="el-form-item__label" for="lt-news">新闻正文</label>
+        <textarea id="lt-news" rows="2"></textarea>
+      </div>
+      <div class="el-form-item">
+        <label class="el-form-item__label" for="lt-project">项目简介</label>
+        <textarea id="lt-project" rows="2"></textarea>
+      </div>
+      <div class="el-form-item">
+        <label class="el-form-item__label" for="lt-bio">个人简介</label>
+        <textarea id="lt-bio" rows="2"></textarea>
+      </div>
+      <textarea id="lt-empty" rows="2" aria-label="自定义字段"></textarea>
+      <div class="el-form-item">
+        <label class="el-form-item__label" for="lt-single">项目简介</label>
+        <input id="lt-single" autocomplete="off" />
+      </div>
+    `;
+    document.body.append(container);
+  });
+
+  const takePreview = async (panel: Locator): Promise<string> => {
+    const text = await panel.locator('.fm-row').first().locator('.fm-row-value').textContent();
+    return text ?? '';
+  };
+
+  // 新闻正文：推荐正确、行带“长文本”标签，Tab 切换测试模式后填入
+  const news = page.locator('#lt-news');
+  await news.click();
+  await openPicker(page);
+  let panel = page.locator('.fm-panel.fm-visible');
+  await expect(panel).toBeVisible();
+  let firstRow = panel.locator('.fm-row').first();
+  await expect(firstRow).toHaveAttribute('data-kind', 'newsContent');
+  await expect(firstRow).toContainText('推荐');
+  await expect(firstRow).toContainText('长文本');
+  const realisticNews = await takePreview(panel);
+  expect(realisticNews.length).toBeGreaterThan(80);
+  expect(realisticNews).toContain('\n\n');
+  expect(realisticNews).not.toMatch(/TEST|测试/);
+
+  await page.keyboard.press('Tab');
+  await expect(panel).toHaveAttribute('data-mode', 'test');
+  const testNews = await takePreview(panel);
+  expect(testNews).toMatch(/^【测试新闻正文】TEST-NEWS-\d{6}/);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.fm-panel')).toHaveCount(0);
+  await expect(news).toHaveValue(testNews);
+  await expect(page.locator('.fm-toast.fm-visible')).toContainText('已填入新闻正文（测试模式）');
+
+  const cases = [
+    { selector: '#lt-project', kind: 'projectIntro', label: '项目简介' },
+    { selector: '#lt-bio', kind: 'personalBio', label: '个人简介' },
+  ];
+  for (const entry of cases) {
+    const input = page.locator(entry.selector);
+    await input.click();
+    await openPicker(page);
+    panel = page.locator('.fm-panel.fm-visible');
+    await expect(panel).toBeVisible();
+    firstRow = panel.locator('.fm-row').first();
+    await expect(firstRow).toHaveAttribute('data-kind', entry.kind);
+    await expect(firstRow).toContainText('推荐');
+    const preview = await takePreview(panel);
+    expect(preview.length).toBeGreaterThan(80);
+    expect(preview).toContain('\n\n');
+    await page.keyboard.press('Enter');
+    await expect(input).toHaveValue(preview);
+    await expect(page.locator('.fm-toast.fm-visible')).toContainText(`已填入${entry.label}`);
+  }
+
+  // 无关键字的 textarea：长文本类型排在最前且不误报“推荐”
+  const emptyArea = page.locator('#lt-empty');
+  await emptyArea.click();
+  await openPicker(page);
+  panel = page.locator('.fm-panel.fm-visible');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('.fm-context-text')).toHaveText('选择要填入的数据类型');
+  firstRow = panel.locator('.fm-row').first();
+  await expect(firstRow).toHaveAttribute('data-kind', 'longText');
+  await expect(firstRow).not.toContainText('推荐');
+  await expect(firstRow).toContainText('长文本');
+  const genericText = await takePreview(panel);
+  expect(genericText).toContain('\n\n');
+  await page.keyboard.press('Enter');
+  await expect(emptyArea).toHaveValue(genericText);
+  await expect(page.locator('.fm-toast.fm-visible')).toContainText('已填入通用长文本');
+
+  // 单行 input 上的长文本类型：自动压平为单行，可正常填入
+  const single = page.locator('#lt-single');
+  await single.click();
+  await openPicker(page);
+  panel = page.locator('.fm-panel.fm-visible');
+  await expect(panel).toBeVisible();
+  firstRow = panel.locator('.fm-row').first();
+  await expect(firstRow).toHaveAttribute('data-kind', 'projectIntro');
+  const singlePreview = await takePreview(panel);
+  expect(singlePreview.length).toBeGreaterThan(80);
+  expect(singlePreview).not.toContain('\n');
+  await page.keyboard.press('Enter');
+  await expect(single).toHaveValue(singlePreview);
+  await expect(page.locator('.fm-toast.fm-visible')).toContainText('已填入项目简介');
+});
+
 test('扩展类型：面板识别并填入公司名称/开户行/车架号/会员卡号，银行卡号仍被保护', async ({ page }) => {
   await openDemo(page);
   await page.evaluate(() => {

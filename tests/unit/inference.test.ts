@@ -54,7 +54,7 @@ describe('field inference', () => {
   });
 
   it('reports unknown fields as unrecognized with stable order', () => {
-    const result = inferField({ label: '备注' });
+    const result = inferField({ label: '自定义字段' });
     expect(result.recognized).toBe(false);
     expect(result.ranked.map((item) => item.kind)).toEqual([...KIND_ORDER]);
     expect(result.ranked.every((item) => item.score === 0)).toBe(true);
@@ -164,5 +164,86 @@ describe('field inference', () => {
     expect(top({ autocomplete: 'username' })).toBe('username');
     expect(top({ type: 'url' })).toBe('website');
     expect(top({ inputMode: 'url' })).toBe('website');
+  });
+
+  it('recognizes long-text labels and resolves overlapping keywords', () => {
+    expect(top({ label: '新闻标题' })).toBe('newsTitle');
+    expect(top({ label: '新闻正文' })).toBe('newsContent');
+    expect(top({ label: '新闻' })).toBe('newsContent');
+    expect(top({ label: '公告' })).toBe('announcement');
+    expect(top({ label: '项目简介' })).toBe('projectIntro');
+    expect(top({ label: '项目背景' })).toBe('projectIntro');
+    expect(top({ label: '职位描述' })).toBe('jobDescription');
+    expect(top({ label: '个人简介' })).toBe('personalBio');
+    expect(top({ label: '自我评价' })).toBe('personalBio');
+    expect(top({ label: '公司简介' })).toBe('companyProfile');
+    expect(top({ label: '企业介绍' })).toBe('companyProfile');
+    expect(top({ label: '商品描述' })).toBe('productDescription');
+    expect(top({ label: '产品卖点' })).toBe('productDescription');
+    expect(top({ label: '岗位职责' })).toBe('jobDescription');
+    expect(top({ label: '任职要求' })).toBe('jobDescription');
+    expect(top({ label: '活动介绍' })).toBe('eventIntro');
+    expect(top({ label: '备注' })).toBe('longText');
+    expect(top({ label: '补充说明' })).toBe('longText');
+    expect(top({ label: '问题描述' })).toBe('longText');
+    expect(top({ label: '学校简介' })).toBe('longText');
+  });
+
+  it('keeps short fields winning over long-text variants', () => {
+    expect(top({ label: '公司名称' })).toBe('company');
+    expect(top({ label: '公司电话' })).toBe('landline');
+    expect(top({ label: '公司地址' })).toBe('address');
+    expect(top({ label: '学校名称' })).toBe('school');
+    expect(top({ label: '学校地址' })).toBe('address');
+    expect(top({ label: '商品名称' })).toBe('productName');
+    expect(top({ label: 'Job Title' })).toBe('jobTitle');
+    expect(top({ label: 'Product Title' })).toBe('productName');
+    expect(top({ label: '邮箱' })).toBe('email');
+  });
+
+  it('recognizes long-text English labels', () => {
+    expect(top({ label: 'News Title' })).toBe('newsTitle');
+    expect(top({ label: 'News Content' })).toBe('newsContent');
+    expect(top({ label: 'Announcement' })).toBe('announcement');
+    expect(top({ label: 'Project Introduction' })).toBe('projectIntro');
+    expect(top({ label: 'Personal Bio' })).toBe('personalBio');
+    expect(top({ label: 'Company Profile' })).toBe('companyProfile');
+    expect(top({ label: 'Product Description' })).toBe('productDescription');
+    expect(top({ label: 'Job Description' })).toBe('jobDescription');
+    expect(top({ label: 'Event Details' })).toBe('eventIntro');
+    expect(top({ label: 'Description' })).toBe('longText');
+    expect(top({ label: 'Notes' })).toBe('longText');
+  });
+
+  it('prioritizes long-text kinds on textareas without false recognition', () => {
+    const empty = inferField({ type: 'textarea' });
+    expect(empty.recognized).toBe(false);
+    expect(empty.topKind).toBe('longText');
+    expect(empty.ranked.slice(0, 10).map((item) => item.kind)).toEqual([
+      'longText',
+      'newsTitle',
+      'newsContent',
+      'announcement',
+      'projectIntro',
+      'personalBio',
+      'companyProfile',
+      'productDescription',
+      'jobDescription',
+      'eventIntro',
+    ]);
+    expect(empty.ranked.slice(0, 10).every((item) => item.score === 4)).toBe(true);
+
+    const unknown = inferField({ type: 'textarea', label: '自定义字段' });
+    expect(unknown.recognized).toBe(false);
+    expect(unknown.topKind).toBe('longText');
+
+    const email = inferField({ type: 'textarea', label: '邮箱' });
+    expect(email.topKind).toBe('email');
+    expect(email.recognized).toBe(true);
+
+    const profile = inferField({ type: 'textarea', label: '公司简介' });
+    expect(profile.topKind).toBe('companyProfile');
+    expect(profile.recognized).toBe(true);
+    expect(profile.ranked[0].score).toBe(50);
   });
 });

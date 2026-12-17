@@ -51,7 +51,29 @@ export type FieldKind =
   | 'socialSecurityNo'
   | 'uuid'
   | 'ip'
-  | 'mac';
+  | 'mac'
+  | 'longText'
+  | 'newsTitle'
+  | 'newsContent'
+  | 'announcement'
+  | 'projectIntro'
+  | 'personalBio'
+  | 'companyProfile'
+  | 'productDescription'
+  | 'jobDescription'
+  | 'eventIntro';
+
+export type LongTextKind =
+  | 'longText'
+  | 'newsTitle'
+  | 'newsContent'
+  | 'announcement'
+  | 'projectIntro'
+  | 'personalBio'
+  | 'companyProfile'
+  | 'productDescription'
+  | 'jobDescription'
+  | 'eventIntro';
 
 export type DataMode = 'realistic' | 'test';
 
@@ -117,7 +139,34 @@ export const KIND_ORDER: readonly FieldKind[] = [
   'uuid',
   'ip',
   'mac',
+  'longText',
+  'newsTitle',
+  'newsContent',
+  'announcement',
+  'projectIntro',
+  'personalBio',
+  'companyProfile',
+  'productDescription',
+  'jobDescription',
+  'eventIntro',
 ];
+
+export const LONG_TEXT_KINDS: readonly LongTextKind[] = [
+  'longText',
+  'newsTitle',
+  'newsContent',
+  'announcement',
+  'projectIntro',
+  'personalBio',
+  'companyProfile',
+  'productDescription',
+  'jobDescription',
+  'eventIntro',
+];
+
+export function isLongTextKind(kind: FieldKind): kind is LongTextKind {
+  return (LONG_TEXT_KINDS as readonly FieldKind[]).includes(kind);
+}
 
 export const KIND_META: Record<FieldKind, KindMeta> = {
   name: {
@@ -490,6 +539,76 @@ export const KIND_META: Record<FieldKind, KindMeta> = {
     description: '冒号分隔的物理地址',
     realisticSample: 'A4:5E:60:12:34:AB',
     testSample: '00:00:00:00:00:00',
+  },
+  longText: {
+    kind: 'longText',
+    label: '通用长文本',
+    description: '长文本样例 · 备注、说明、描述等多句文本',
+    realisticSample: '补充说明：目前各项任务正按计划推进…',
+    testSample: '【测试通用长文本】TEST-TEXT-000001',
+  },
+  newsTitle: {
+    kind: 'newsTitle',
+    label: '新闻标题',
+    description: '长文本样例 · 单行新闻或资讯标题',
+    realisticSample: '杭州云帆科技有限公司发布新一代智能管理平台',
+    testSample: '【测试新闻标题】TEST-NEWS-TITLE-000001',
+  },
+  newsContent: {
+    kind: 'newsContent',
+    label: '新闻正文',
+    description: '长文本样例 · 多段落新闻稿正文',
+    realisticSample: '近日，杭州云帆科技有限公司在杭州发布…',
+    testSample: '【测试新闻正文】TEST-NEWS-000001',
+  },
+  announcement: {
+    kind: 'announcement',
+    label: '通知公告',
+    description: '长文本样例 · 通知、公告正文',
+    realisticSample: '为做好系统升级期间的保障工作，现将…',
+    testSample: '【测试公告】TEST-ANNOUNCEMENT-000001',
+  },
+  projectIntro: {
+    kind: 'projectIntro',
+    label: '项目简介',
+    description: '长文本样例 · 项目背景、目标与建设内容',
+    realisticSample: '「智慧园区综合管理平台」是一套面向…',
+    testSample: '【测试项目简介】TEST-PROJECT-000001',
+  },
+  personalBio: {
+    kind: 'personalBio',
+    label: '个人简介',
+    description: '长文本样例 · 自我介绍、总结与评价',
+    realisticSample: '林知远，毕业于杭州理工学院…',
+    testSample: '【测试个人简介】TEST-BIO-000001',
+  },
+  companyProfile: {
+    kind: 'companyProfile',
+    label: '公司简介',
+    description: '长文本样例 · 公司或企业介绍与概况',
+    realisticSample: '杭州云帆科技有限公司成立于…',
+    testSample: '【测试公司简介】TEST-COMPANY-000001',
+  },
+  productDescription: {
+    kind: 'productDescription',
+    label: '商品描述',
+    description: '长文本样例 · 商品或产品介绍与卖点',
+    realisticSample: '云杉无线蓝牙耳机是一款面向日常通勤…',
+    testSample: '【测试商品描述】TEST-PRODUCT-000001',
+  },
+  jobDescription: {
+    kind: 'jobDescription',
+    label: '岗位职责',
+    description: '长文本样例 · 岗位职责、工作内容与要求',
+    realisticSample: '产品经理岗位主要负责…',
+    testSample: '【测试岗位描述】TEST-JOB-000001',
+  },
+  eventIntro: {
+    kind: 'eventIntro',
+    label: '活动介绍',
+    description: '长文本样例 · 活动、会议或沙龙介绍',
+    realisticSample: '本次活动「2026杭州数字化转型实践沙龙」…',
+    testSample: '【测试活动介绍】TEST-EVENT-000001',
   },
 };
 

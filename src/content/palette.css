@@ -302,6 +302,17 @@
   color: #b45309;
 }
 
+.fm-tag--group {
+  background: rgba(100, 116, 139, 0.12);
+  color: #475569;
+  font-weight: 600;
+}
+
+.fm-panel[data-mode="test"] .fm-tag--group {
+  background: rgba(100, 116, 139, 0.12);
+  color: #64748b;
+}
+
 .fm-row-value {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   font-size: 12px;
@@ -310,6 +321,17 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.fm-row--long .fm-row-value {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-family: inherit;
+  line-height: 1.5;
+  white-space: pre-line;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
 }
 
 .fm-row[aria-selected="true"] .fm-row-value {

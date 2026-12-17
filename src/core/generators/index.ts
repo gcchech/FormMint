@@ -1,4 +1,5 @@
 import type { DataMode, FieldKind } from '../../shared/kinds';
+import { generateLongText } from './longText';
 import {
   AIRLINE_CODES,
   BANK_BRANCHES,
@@ -43,6 +44,7 @@ export { mulberry32, randomSeed } from './rng';
 export interface GenerateOptions {
   mode: DataMode;
   rng?: Rng;
+  multiline?: boolean;
 }
 
 export const USCC_CHARSET = '0123456789ABCDEFGHJKLMNPQRTUWXY';
@@ -523,6 +525,17 @@ export function generateValue(kind: FieldKind, options: GenerateOptions): string
       return generateIp(rng, mode);
     case 'mac':
       return generateMac(rng, mode);
+    case 'longText':
+    case 'newsTitle':
+    case 'newsContent':
+    case 'announcement':
+    case 'projectIntro':
+    case 'personalBio':
+    case 'companyProfile':
+    case 'productDescription':
+    case 'jobDescription':
+    case 'eventIntro':
+      return generateLongText(kind, rng, mode, options.multiline ?? true);
     default: {
       const exhaustive: never = kind;
       throw new Error(`Unsupported kind: ${String(exhaustive)}`);

@@ -1,4 +1,6 @@
-import { KIND_ORDER, type FieldKind } from '../shared/kinds';
+import { KIND_ORDER, LONG_TEXT_KINDS, isLongTextKind, type FieldKind } from '../shared/kinds';
+
+const TEXTAREA_BOOST = 4;
 
 export interface FieldContext {
   label?: string;
@@ -99,8 +101,8 @@ const PATTERN_RULES: readonly PatternRule[] = [
     kind: 'company',
     weight: 46,
     patterns: [
-      /公司名称|公司全称|公司名|企业名称|企业全称|单位名称|机构名称|工作单位|任职单位|公司抬头|发票抬头|开票抬头|注册名称|营业执照名称|公司(?!电话|地址|邮箱|网站|官网|规模|类型|性质|账号|账户|开户行|行业|简介|介绍)|企业(?!电话|地址|邮箱|网站|官网|规模|类型|性质|账号|账户|行业|简介|介绍)/,
-      /\b(company ?(?:full )?name|corporate ?name|organization ?name|organisation ?name|employer(?: ?name)?|enterprise ?name|business ?name|legal ?name|company(?! ?(?:website|web ?site|url|address|addr|phone|tel|email|e ?mail|size|type|industry|logo|profile|desc|description|id|code|no|number))|organization(?! ?(?:address|phone|tel|email|url|website|code|id|size|type))|organisation(?! ?(?:address|phone|tel|email|url|website|code|id|size|type)))\b/,
+      /公司名称|公司全称|公司名|企业名称|企业全称|单位名称|机构名称|工作单位|任职单位|公司抬头|发票抬头|开票抬头|注册名称|营业执照名称|公司(?!电话|地址|邮箱|网站|官网|规模|类型|性质|账号|账户|开户行|行业|简介|介绍|描述|概况|背景|文化|详情)|企业(?!电话|地址|邮箱|网站|官网|规模|类型|性质|账号|账户|行业|简介|介绍|描述|概况|背景|文化|详情)/,
+      /\b(company ?(?:full )?name|corporate ?name|organization ?name|organisation ?name|employer(?: ?name)?|enterprise ?name|business ?name|legal ?name|company(?! ?(?:website|web ?site|url|address|addr|phone|tel|email|e ?mail|size|type|industry|logo|profile|desc|description|intro|introduction|overview|about|background|details?|id|code|no|number))|organization(?! ?(?:address|phone|tel|email|url|website|code|id|size|type))|organisation(?! ?(?:address|phone|tel|email|url|website|code|id|size|type)))\b/,
     ],
   },
   {
@@ -146,6 +148,91 @@ const PATTERN_RULES: readonly PatternRule[] = [
     kind: 'mac',
     weight: 46,
     patterns: [/\bmac\b|mac地址/, /\bmac ?address\b/],
+  },
+  {
+    kind: 'newsTitle',
+    weight: 44,
+    patterns: [
+      /新闻标题|资讯标题|文章标题|稿件标题|标题/,
+      /\b(?:news|article|post|story|headline) ?title\b|\bheadline\b/,
+    ],
+  },
+  {
+    kind: 'newsContent',
+    weight: 46,
+    patterns: [
+      /新闻正文|新闻内容|新闻详情|新闻稿(?:件)?|稿件内容|文章内容|文章正文|正文(?!栏)|新闻(?!标题|来源|作者|日期|时间|链接|网址|分类|标签|图片|配图|编辑)/,
+      /\b(?:news|article|story) ?(?:content|body|text|details?)\b|\barticle body\b|\bnews story\b/,
+    ],
+  },
+  {
+    kind: 'announcement',
+    weight: 44,
+    patterns: [
+      /公告内容|公告正文|公告详情|公告信息|通知内容|通知正文|通知详情|通知公告|公告(?!栏|牌|板)|通知(?!书|方式|设置|渠道|偏好|开关|接收|邮箱|电话|地址|短信)/,
+      /\b(?:announcement|notice|bulletin)(?: ?(?:content|body|text|details?))?\b/,
+    ],
+  },
+  {
+    kind: 'projectIntro',
+    weight: 46,
+    patterns: [
+      /项目简介|项目介绍|项目描述|项目说明|项目背景|项目概述|项目概况|项目内容|项目详情|项目亮点/,
+      /\bproject (?:intro|introduction|description|desc|overview|summary|background|profile|details?)\b/,
+    ],
+  },
+  {
+    kind: 'personalBio',
+    weight: 46,
+    patterns: [
+      /个人简介|个人介绍|自我介绍|自我评价|自我描述|自我总结|个人评价|个人总结|个人陈述|个人履历|个人情况|个人特长|个人优势/,
+      /\b(?:personal )?(?:bio|biography)\b|\bpersonal (?:profile|statement|summary|introduction|description)\b|\babout me\b|\bself (?:introduction|evaluation|summary|description|profile)\b/,
+    ],
+  },
+  {
+    kind: 'companyProfile',
+    weight: 46,
+    patterns: [
+      /公司简介|公司介绍|企业简介|企业介绍|公司描述|企业描述|公司概况|企业概况|公司背景|企业背景|公司详情|企业详情|关于我们|公司文化|企业文化/,
+      /\b(?:company|corporate|business|organization|organisation|enterprise) (?:profile|intro|introduction|description|desc|overview|about|background|details?)\b|\babout (?:us|company|the company)\b/,
+    ],
+  },
+  {
+    kind: 'productDescription',
+    weight: 46,
+    patterns: [
+      /商品描述|产品描述|商品介绍|产品介绍|商品详情|产品详情|商品说明|产品说明|商品卖点|产品卖点|产品亮点|商品亮点|卖点描述|产品特色|商品特色/,
+      /\b(?:product|item|goods) (?:description|desc|details?|intro|introduction|features?|highlights?|selling points?)\b|\bselling points?\b|\bproduct copy\b/,
+    ],
+  },
+  {
+    kind: 'jobDescription',
+    weight: 46,
+    patterns: [
+      /岗位职责|工作职责|职位职责|职责描述|职位描述|岗位描述|工作描述|岗位说明|职位说明|工作说明|岗位要求|任职要求|职位要求|工作内容|职位详情|岗位详情|工作详情/,
+      /\b(?:job|position|role) (?:description|desc|details?|responsibilities|requirements|duties)\b|\b(?:job )?responsibilities\b|\bjob duties\b|\bwhat you(?:'|’)ll do\b/,
+    ],
+  },
+  {
+    kind: 'eventIntro',
+    weight: 46,
+    patterns: [
+      /活动介绍|活动简介|活动描述|活动说明|活动详情|活动内容|活动背景|活动方案|活动亮点|会议介绍|会议简介|会议描述|会议详情|会展介绍|展会介绍|沙龙介绍|讲座介绍|活动通知/,
+      /\b(?:event|conference|seminar|workshop|meetup|expo) (?:intro|introduction|description|desc|details?|overview|info|information|background)\b/,
+    ],
+  },
+  {
+    kind: 'longText',
+    weight: 34,
+    patterns: [
+      /备注|附加说明|补充说明|其他说明|详细说明|情况说明|说明(?!书)|描述|简介(?!人)|介绍(?!人|信)|留言内容|正文内容/,
+      /\b(?:remarks?|notes?|comments?|memo|description|desc|details?|explanation|summary|additional (?:info|information|remarks?|notes?)|more (?:info|information|details?))\b/,
+    ],
+  },
+  {
+    kind: 'newsTitle',
+    weight: 30,
+    patterns: [/\btitle\b/],
   },
   {
     kind: 'orderNo',
@@ -198,8 +285,8 @@ const PATTERN_RULES: readonly PatternRule[] = [
     kind: 'school',
     weight: 44,
     patterns: [
-      /学校名称|毕业院校|毕业学校|就读学校|院校名称|院校|母校|所在学校|学校(?!地址|电话|邮箱|邮编|网址|官网|简介|类型|性质|代码)/,
-      /\b(school ?name|university|college|alma ?mater|school(?! ?(?:address|phone|tel|email|url|website|id|code|type|district)))\b/,
+      /学校名称|毕业院校|毕业学校|就读学校|院校名称|院校|母校|所在学校|学校(?!地址|电话|邮箱|邮编|网址|官网|简介|介绍|描述|概况|背景|文化|详情|类型|性质|代码)/,
+      /\b(school ?name|university|college|alma ?mater|school(?! ?(?:address|phone|tel|email|url|website|id|code|type|district|intro|introduction|description|desc|overview|profile|details?)))\b/,
     ],
   },
   {
@@ -463,6 +550,10 @@ export function rankKinds(ctx: FieldContext, enabledKinds?: readonly FieldKind[]
   }
   if (inputMode === 'url') add('website', 20);
 
+  if (type === 'textarea') {
+    for (const kind of LONG_TEXT_KINDS) add(kind, TEXTAREA_BOOST);
+  }
+
   const allowed = resolveEnabledKinds(enabledKinds);
   const order = new Map(KIND_ORDER.map((kind, index) => [kind, index]));
   return allowed
@@ -473,5 +564,9 @@ export function rankKinds(ctx: FieldContext, enabledKinds?: readonly FieldKind[]
 export function inferField(ctx: FieldContext, enabledKinds?: readonly FieldKind[]): InferenceResult {
   const ranked = rankKinds(ctx, enabledKinds);
   const top = ranked[0] as RankedKind;
-  return { ranked, topKind: top.kind, recognized: top.score > 0 };
+  const boostOnly =
+    (ctx.type ?? '').toLowerCase() === 'textarea' &&
+    isLongTextKind(top.kind) &&
+    top.score <= TEXTAREA_BOOST;
+  return { ranked, topKind: top.kind, recognized: top.score > 0 && !boostOnly };
 }

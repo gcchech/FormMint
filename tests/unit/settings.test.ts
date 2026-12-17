@@ -41,6 +41,28 @@ describe('settings helpers', () => {
     expect(result.enabledKinds).toContain('email');
     expect(result.enabledKinds).toContain('company');
     expect(result.enabledKinds).toContain('uuid');
+    expect(result.enabledKinds).toContain('longText');
+    expect(result.enabledKinds).toContain('newsContent');
+    expect(result.enabledKinds).not.toContain('mobile');
+    expect(result.enabledKinds).not.toContain('idCard');
+  });
+
+  it('enables long-text kinds when migrating v2 settings without re-enabling disabled kinds', () => {
+    const result = normalizeSettings({
+      version: 2,
+      defaultMode: 'realistic',
+      enabledKinds: ['name', 'email'],
+      disabledDomains: [],
+    });
+    expect(result.version).toBe(SETTINGS_VERSION);
+    expect(result.enabledKinds).toContain('name');
+    expect(result.enabledKinds).toContain('email');
+    expect(result.enabledKinds).toContain('longText');
+    expect(result.enabledKinds).toContain('newsTitle');
+    expect(result.enabledKinds).toContain('projectIntro');
+    expect(result.enabledKinds).toContain('personalBio');
+    expect(result.enabledKinds).toContain('eventIntro');
+    expect(result.enabledKinds).not.toContain('company');
     expect(result.enabledKinds).not.toContain('mobile');
     expect(result.enabledKinds).not.toContain('idCard');
   });

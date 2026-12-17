@@ -10,9 +10,10 @@ import {
   mulberry32,
 } from '../../src/core/generators';
 import { REGIONS, TEST_NAME_POOL } from '../../src/core/generators/pools';
-import { KIND_ORDER, type FieldKind } from '../../src/shared/kinds';
+import { KIND_ORDER, LONG_TEXT_KINDS, isLongTextKind, type FieldKind } from '../../src/shared/kinds';
 
 const rngFor = (seed: number) => mulberry32(seed);
+const LONG_TEXT_PATTERN = /^[\u4e00-\u9fff0-9A-Za-z，。、“”：；！？（）「」《》%.:\s]+$/;
 
 const REALISTIC_PATTERNS: Record<FieldKind, RegExp> = {
   name: /^[\u4e00-\u9fff]{2,3}$/,
@@ -69,6 +70,16 @@ const REALISTIC_PATTERNS: Record<FieldKind, RegExp> = {
   uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
   ip: /^(?:192\.0\.2|198\.51\.100|203\.0\.113)\.(?:[1-9]\d?|1\d\d|2[0-4]\d|25[0-4])$/,
   mac: /^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/,
+  longText: LONG_TEXT_PATTERN,
+  newsTitle: LONG_TEXT_PATTERN,
+  newsContent: LONG_TEXT_PATTERN,
+  announcement: LONG_TEXT_PATTERN,
+  projectIntro: LONG_TEXT_PATTERN,
+  personalBio: LONG_TEXT_PATTERN,
+  companyProfile: LONG_TEXT_PATTERN,
+  productDescription: LONG_TEXT_PATTERN,
+  jobDescription: LONG_TEXT_PATTERN,
+  eventIntro: LONG_TEXT_PATTERN,
 };
 
 const EXPECTED_TEST_PATTERNS: Record<FieldKind, RegExp> = {
@@ -125,6 +136,16 @@ const EXPECTED_TEST_PATTERNS: Record<FieldKind, RegExp> = {
   uuid: /^00000000-0000-4000-8000-000000000000$/,
   ip: /^0\.0\.0\.0$/,
   mac: /^00:00:00:00:00:00$/,
+  longText: /^【测试通用长文本】TEST-TEXT-\d{6}\n\n[\s\S]*测试[\s\S]*合成测试数据/,
+  newsTitle: /^【测试新闻标题】TEST-NEWS-TITLE-\d{6} 合成新闻标题样例$/,
+  newsContent: /^【测试新闻正文】TEST-NEWS-\d{6}\n\n[\s\S]*测试[\s\S]*合成测试数据/,
+  announcement: /^【测试公告】TEST-ANNOUNCEMENT-\d{6}\n\n[\s\S]*测试[\s\S]*合成测试数据/,
+  projectIntro: /^【测试项目简介】TEST-PROJECT-\d{6}\n\n[\s\S]*测试[\s\S]*合成测试数据/,
+  personalBio: /^【测试个人简介】TEST-BIO-\d{6}\n\n[\s\S]*测试[\s\S]*合成测试数据/,
+  companyProfile: /^【测试公司简介】TEST-COMPANY-\d{6}\n\n[\s\S]*测试[\s\S]*合成测试数据/,
+  productDescription: /^【测试商品描述】TEST-PRODUCT-\d{6}\n\n[\s\S]*测试[\s\S]*合成测试数据/,
+  jobDescription: /^【测试岗位描述】TEST-JOB-\d{6}\n\n[\s\S]*测试[\s\S]*合成测试数据/,
+  eventIntro: /^【测试活动介绍】TEST-EVENT-\d{6}\n\n[\s\S]*测试[\s\S]*合成测试数据/,
 };
 
 function expectValidDate(value: string): void {
@@ -245,6 +266,50 @@ describe('generators - realistic mode', () => {
   it('matches known ID check characters', () => {
     expect(computeIdCardCheckChar('11010519491231002')).toBe('X');
     expect(computeIdCardCheckChar('11010519491231001')).not.toBe('X');
+  });
+});
+
+describe('generators - long text', () => {
+  it('produces coherent realistic copy without test markers', () => {
+    for (const kind of LONG_TEXT_KINDS) {
+      for (let seed = 1; seed <= 40; seed += 1) {
+        const value = generateValue(kind, { mode: 'realistic', rng: rngFor(seed) });
+        expect(value, kind).not.toMatch(/TEST|测试|undefined|\[object/);
+        expect(value.length, kind).toBeGreaterThanOrEqual(kind === 'newsTitle' ? 12 : 80);
+        if (kind === 'newsTitle') {
+          expect(value, kind).not.toContain('\n');
+        } else {
+          expect(value, kind).toContain('\n\n');
+        }
+      }
+    }
+  });
+
+  it('flattens paragraphs into a single line when multiline is disabled', () => {
+    for (const kind of LONG_TEXT_KINDS) {
+      const multiline = generateValue(kind, { mode: 'realistic', rng: rngFor(9), multiline: true });
+      const single = generateValue(kind, { mode: 'realistic', rng: rngFor(9), multiline: false });
+      expect(single, kind).not.toMatch(/\n/);
+      expect(single, kind).toBe(multiline.replace(/\s*\n+\s*/g, ' '));
+    }
+  });
+
+  it('test mode output is recognizable and flattens too', () => {
+    for (const kind of LONG_TEXT_KINDS) {
+      const value = generateValue(kind, { mode: 'test', rng: rngFor(7), multiline: false });
+      expect(value, kind).toMatch(/【测试/);
+      expect(value, kind).toMatch(/TEST-[A-Z-]+-\d{6}/);
+      expect(value, kind).not.toMatch(/\n/);
+      expect(isLongTextKind(kind)).toBe(true);
+    }
+  });
+
+  it('generates deterministic long text with the same seed', () => {
+    for (const kind of LONG_TEXT_KINDS) {
+      expect(generateValue(kind, { mode: 'realistic', rng: rngFor(2026) })).toBe(
+        generateValue(kind, { mode: 'realistic', rng: rngFor(2026) }),
+      );
+    }
   });
 });
 

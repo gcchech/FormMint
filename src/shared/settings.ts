@@ -1,4 +1,11 @@
-import { KIND_ORDER, isDataMode, isFieldKind, type DataMode, type FieldKind } from './kinds';
+import {
+  KIND_ORDER,
+  isDataMode,
+  isFieldKind,
+  isLongTextKind,
+  type DataMode,
+  type FieldKind,
+} from './kinds';
 
 export interface Settings {
   version: number;
@@ -8,7 +15,7 @@ export interface Settings {
 }
 
 export const SETTINGS_STORAGE_KEY = 'settings';
-export const SETTINGS_VERSION = 2;
+export const SETTINGS_VERSION = 3;
 
 const V1_KINDS: readonly FieldKind[] = [
   'name',
@@ -19,6 +26,8 @@ const V1_KINDS: readonly FieldKind[] = [
   'creditCode',
   'landline',
 ];
+
+const V2_KINDS: readonly FieldKind[] = KIND_ORDER.filter((kind) => !isLongTextKind(kind));
 
 export const DEFAULT_SETTINGS: Settings = {
   version: SETTINGS_VERSION,
@@ -75,8 +84,9 @@ export function normalizeSettings(raw: unknown): Settings {
   if (Array.isArray(value.enabledKinds)) {
     const selected = new Set(value.enabledKinds.filter(isFieldKind));
     if (rawVersion < SETTINGS_VERSION && selected.size > 0) {
+      const knownAtVersion = rawVersion < 2 ? V1_KINDS : V2_KINDS;
       for (const kind of KIND_ORDER) {
-        if (!V1_KINDS.includes(kind)) selected.add(kind);
+        if (!knownAtVersion.includes(kind)) selected.add(kind);
       }
     }
     const ordered = KIND_ORDER.filter((kind) => selected.has(kind));

@@ -6,6 +6,7 @@ import { ext } from '../shared/browser';
 import {
   KIND_META,
   isContentMessage,
+  isLongTextKind,
   type ContentMessage,
   type DataMode,
   type FieldKind,
@@ -61,6 +62,10 @@ function createElement<K extends keyof HTMLElementTagNameMap>(
   if (className) el.className = className;
   if (text !== undefined) el.textContent = text;
   return el;
+}
+
+function generateForTarget(kind: FieldKind, mode: DataMode, target: TextField): string {
+  return generateValue(kind, { mode, multiline: target instanceof HTMLTextAreaElement });
 }
 
 function main(): void {
@@ -196,7 +201,8 @@ function main(): void {
 
     const rows: PanelRefs['rows'] = [];
     palette.items.forEach((item, index) => {
-      const row = createElement('div', 'fm-row');
+      const isLong = isLongTextKind(item.kind);
+      const row = createElement('div', isLong ? 'fm-row fm-row--long' : 'fm-row');
       row.setAttribute('role', 'option');
       row.dataset.kind = item.kind;
       row.dataset.index = String(index);
@@ -207,6 +213,7 @@ function main(): void {
       const top = createElement('div', 'fm-row-top');
       top.append(createElement('span', 'fm-row-label', item.label));
       if (item.recommended) top.append(createElement('span', 'fm-tag', '推荐'));
+      if (isLong) top.append(createElement('span', 'fm-tag fm-tag--group', '长文本'));
 
       const value = createElement('div', 'fm-row-value', item.value);
       value.title = item.value;
@@ -480,10 +487,11 @@ function main(): void {
 
   function setPaletteMode(mode: DataMode): void {
     if (!palette || palette.mode === mode) return;
+    const target = palette.target;
     palette.mode = mode;
     palette.items = palette.items.map((item) => ({
       ...item,
-      value: generateValue(item.kind, { mode }),
+      value: generateForTarget(item.kind, mode, target),
     }));
     syncPaletteUI();
     positionPanel();
@@ -493,7 +501,7 @@ function main(): void {
     if (!palette) return;
     const item = palette.items[palette.selectedIndex];
     if (!item) return;
-    item.value = generateValue(item.kind, { mode: palette.mode });
+    item.value = generateForTarget(item.kind, palette.mode, palette.target);
     syncPaletteUI();
   }
 
@@ -568,7 +576,7 @@ function main(): void {
     const items: PaletteItem[] = inference.ranked.map(({ kind }) => ({
       kind,
       label: KIND_META[kind].label,
-      value: generateValue(kind, { mode }),
+      value: generateForTarget(kind, mode, check.target),
       recommended: kind === recommendedKind,
     }));
 
@@ -604,7 +612,7 @@ function main(): void {
     }
 
     const mode = settings.defaultMode;
-    const value = generateValue(kind, { mode });
+    const value = generateForTarget(kind, mode, check.target);
     commitFill(check.target, kind, value, mode);
   }
 

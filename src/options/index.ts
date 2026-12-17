@@ -4,6 +4,7 @@ import {
   KIND_META,
   KIND_ORDER,
   isDataMode,
+  isLongTextKind,
   type DataMode,
   type FieldKind,
 } from '../shared/kinds';
@@ -108,7 +109,14 @@ function renderKinds(): void {
     const desc = document.createElement('span');
     desc.className = 'kind-desc';
     desc.textContent = meta.description;
-    head.append(name, desc);
+    head.append(name);
+    if (isLongTextKind(kind)) {
+      const badge = document.createElement('span');
+      badge.className = 'kind-badge';
+      badge.textContent = '长文本';
+      head.append(badge);
+    }
+    head.append(desc);
 
     const samples = document.createElement('span');
     samples.className = 'kind-samples';

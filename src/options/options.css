@@ -443,6 +443,16 @@ code {
   line-height: 1.5;
 }
 
+.kind-badge {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.12);
+  color: #475569;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
 .kind-samples {
   display: flex;
   flex-direction: column;
