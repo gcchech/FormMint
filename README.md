@@ -42,7 +42,7 @@
 ```bash
 npm install
 npm run build:all   # 生成 dist/、dist-firefox/、dist-safari/
-npm run package     # 额外生成 release/formmint-v0.1.0-{chromium,firefox,safari}.zip
+npm run package     # 额外生成 release/formmint-v0.2.0-{chromium,firefox,safari}.zip
 ```
 
 也可以只构建单个平台：`npm run build`（等同 `build:chromium`）、`npm run build:firefox`、`npm run build:safari`。

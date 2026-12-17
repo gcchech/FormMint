@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "FormMint - 合成表单填充器",
   "short_name": "FormMint",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "为开发、测试与演示场景快速生成并填入合成表单数据，纯本地运行，优先兼容 Vue 表单。",
   "minimum_chrome_version": "116",
   "icons": {
