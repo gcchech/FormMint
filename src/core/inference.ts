@@ -448,6 +448,15 @@ const PATTERN_RULES: readonly PatternRule[] = [
   },
   {
     kind: 'date',
+    weight: 16,
+    patterns: [
+      /yyyy\s*年|\byyyy\s*mm\s*dd\b|\bmm\s*dd\s*yyyy\b|\bdd\s*mm\s*yyyy\b|\byyyy\s*mm\b|\byyyymmdd\b|\byy\s*mm\s*dd\b/,
+      /\byyyy\.mm\.dd\b|\bmm\.dd\.yyyy\b|\bdd\.mm\.yyyy\b|\byyyy\.mm\b/,
+      /\b(?:19|20)\d{2}\s*年\s*\d{1,2}\s*月|\b(?:19|20)\d{2}\s+\d{1,2}\s+\d{1,2}\b/,
+    ],
+  },
+  {
+    kind: 'date',
     weight: 30,
     patterns: [/日期|年月日/, /\bdate\b/],
   },
@@ -541,6 +550,7 @@ export function rankKinds(ctx: FieldContext, enabledKinds?: readonly FieldKind[]
     add('landline', 10);
   }
   if (type === 'url') add('website', 36);
+  if (type === 'date' || type === 'month' || type === 'datetime-local') add('date', 14);
 
   const inputMode = (ctx.inputMode ?? '').toLowerCase();
   if (inputMode === 'email') add('email', 20);

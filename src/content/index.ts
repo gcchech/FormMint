@@ -1,5 +1,6 @@
 /// <reference types="chrome" />
 import cssText from './palette.css';
+import { formatDateValue } from '../core/dateFormat';
 import { generateValue } from '../core/generators';
 import { inferField, type FieldContext } from '../core/inference';
 import { ext } from '../shared/browser';
@@ -18,6 +19,7 @@ import { loadSettings } from '../shared/storage';
 import {
   fillElement,
   getFieldContext,
+  resolveDateFormat,
   resolveTarget,
   undoFill,
   type FieldElement,
@@ -69,8 +71,22 @@ function createElement<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
-function generateForTarget(kind: FieldKind, mode: DataMode, target: TextField): string {
-  return generateValue(kind, { mode, multiline: target instanceof HTMLTextAreaElement });
+function generateForTarget(
+  kind: FieldKind,
+  mode: DataMode,
+  target: TextField,
+  context?: FieldContext,
+  regenerate = false,
+): string {
+  const value = generateValue(kind, {
+    mode,
+    multiline: target instanceof HTMLTextAreaElement,
+    regenerate,
+  });
+  if (kind === 'date' || kind === 'birthDate') {
+    return formatDateValue(value, resolveDateFormat(target, context));
+  }
+  return value;
 }
 
 function main(): void {
@@ -554,7 +570,7 @@ function main(): void {
     palette.mode = mode;
     palette.items = palette.items.map((item) => ({
       ...item,
-      value: generateForTarget(item.kind, mode, target),
+      value: generateForTarget(item.kind, mode, target, palette?.context),
     }));
     syncPaletteUI();
     positionPanel();
@@ -564,7 +580,7 @@ function main(): void {
     if (!palette) return;
     const item = palette.items[palette.selectedIndex];
     if (!item) return;
-    item.value = generateForTarget(item.kind, palette.mode, palette.target);
+    item.value = generateForTarget(item.kind, palette.mode, palette.target, palette.context, true);
     syncPaletteUI();
   }
 
@@ -639,7 +655,7 @@ function main(): void {
     const items: PaletteItem[] = inference.ranked.map(({ kind }) => ({
       kind,
       label: KIND_META[kind].label,
-      value: generateForTarget(kind, mode, check.target),
+      value: generateForTarget(kind, mode, check.target, check.context),
       recommended: kind === recommendedKind,
     }));
 
@@ -676,7 +692,7 @@ function main(): void {
     }
 
     const mode = settings.defaultMode;
-    const value = generateForTarget(kind, mode, check.target);
+    const value = generateForTarget(kind, mode, check.target, check.context);
     commitFill(check.target, kind, value, mode);
   }
 
@@ -696,10 +712,14 @@ function main(): void {
   });
 
   scope.__formMintApi = {
-    generate: (kind: FieldKind, options: { mode?: DataMode; multiline?: boolean } = {}) =>
+    generate: (
+      kind: FieldKind,
+      options: { mode?: DataMode; multiline?: boolean; regenerate?: boolean } = {},
+    ) =>
       generateValue(kind, {
         mode: options.mode ?? 'realistic',
         multiline: options.multiline ?? true,
+        regenerate: options.regenerate ?? false,
       }),
     buildContext: (element: FieldElement) => getFieldContext(element),
     classify: (context: FieldContext, enabledKinds?: readonly FieldKind[]) =>

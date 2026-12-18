@@ -8,6 +8,7 @@ import {
   isValidIdCard,
   isValidVin,
   mulberry32,
+  todayIsoDate,
 } from '../../src/core/generators';
 import { REGIONS, TEST_NAME_POOL } from '../../src/core/generators/pools';
 import { KIND_ORDER, LONG_TEXT_KINDS, isLongTextKind, type FieldKind } from '../../src/shared/kinds';
@@ -47,7 +48,7 @@ const REALISTIC_PATTERNS: Record<FieldKind, RegExp> = {
     /^(?:中国工商银行|中国农业银行|中国银行|中国建设银行|交通银行|招商银行|浦发银行|中信银行|中国民生银行|兴业银行|平安银行|中国邮政储蓄银行|广发银行|华夏银行|浙商银行|渤海银行)[\u4e00-\u9fff]+支行$/,
   licensePlate: /^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼][A-HJ-NP-Z](?:[A-HJ-NP-Z0-9]{5}|[DF]\d{5})$/,
   vin: /^[0-9A-HJ-NPR-Z]{17}$/,
-  date: /^202[0-6]-\d{2}-\d{2}$/,
+  date: /^\d{4}-\d{2}-\d{2}$/,
   amount: /^\d+\.\d{2}$/,
   orderNo: /^SO202[4-6](?:0[1-9]|1[0-2])(?:0[1-9]|1\d|2[0-8])\d{8}$/,
   trackingNo: /^(?:SF|YT|ZT|YD|JD|ST)\d{12}$/,
@@ -252,6 +253,23 @@ describe('generators - realistic mode', () => {
       for (let seed = 1; seed <= 200; seed += 1) {
         expectValidDate(generateValue(kind, { mode: 'realistic', rng: rngFor(seed) }));
       }
+    }
+  });
+
+  it('defaults date to today and regenerates a different date when requested', () => {
+    const today = todayIsoDate();
+    expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(todayIsoDate(new Date(2025, 2, 8))).toBe('2025-03-08');
+
+    for (let seed = 1; seed <= 40; seed += 1) {
+      expect(generateValue('date', { mode: 'realistic', rng: rngFor(seed) })).toBe(today);
+      const alternate = generateValue('date', {
+        mode: 'realistic',
+        rng: rngFor(seed),
+        regenerate: true,
+      });
+      expectValidDate(alternate);
+      expect(alternate).not.toBe(today);
     }
   });
 

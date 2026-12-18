@@ -1,9 +1,28 @@
+import {
+  COMPACT_DATE_FORMAT,
+  DEFAULT_DATE_FORMAT,
+  NATIVE_DATE_FORMATS,
+  detectDateFormatFromPattern,
+  detectDateFormatFromText,
+  type DateFormatSpec,
+  type NativeDateInputType,
+} from '../core/dateFormat';
 import type { FieldContext } from '../core/inference';
 
 export type TextField = HTMLInputElement | HTMLTextAreaElement;
 export type FieldElement = TextField | HTMLSelectElement;
 
-const SUPPORTED_INPUT_TYPES = new Set(['text', 'search', 'tel', 'email', 'url', 'number']);
+const SUPPORTED_INPUT_TYPES = new Set([
+  'text',
+  'search',
+  'tel',
+  'email',
+  'url',
+  'number',
+  'date',
+  'month',
+  'datetime-local',
+]);
 
 export const SENSITIVE_TEXT_PATTERN =
   /密码|验证码|动态码|短信码|口令|信用卡|银行卡|储蓄卡|借记卡|贷记卡|支付卡|提款卡|工资卡|银联|credit[\s_-]?card|bank[\s_-]?card|debit[\s_-]?card|master[\s_-]?card|union[\s_-]?pay|\bvisa\b|(?<!会员|就诊|医保|社保|医疗|健康|门禁|积分|学生|图书|借书|公交|交通|加油|员工|住院|门诊|病历)卡号|\bcard[\s_-]?(?:no|number|num)\b|password|passcode|one[\s_-]?time|otp|sms[\s_-]?code|verification[\s_-]?code|cvv|cvc/i;
@@ -122,6 +141,43 @@ export function getSensitiveReason(el: TextField, context: FieldContext): string
   return null;
 }
 
+export function getNativeDateInputType(element: FieldElement): NativeDateInputType | null {
+  if (!(element instanceof HTMLInputElement)) return null;
+  const type = (element.type || '').toLowerCase();
+  if (type === 'date' || type === 'month' || type === 'datetime-local') return type;
+  return null;
+}
+
+export function resolveDateFormat(element: FieldElement, context?: FieldContext): DateFormatSpec {
+  const native = getNativeDateInputType(element);
+  if (native) return NATIVE_DATE_FORMATS[native];
+
+  if (element instanceof HTMLInputElement) {
+    for (const attr of ['data-format', 'data-date-format', 'data-mask', 'data-date-mask']) {
+      const spec = detectDateFormatFromText(element.getAttribute(attr));
+      if (spec) return spec;
+    }
+  }
+
+  const ctx = context ?? getFieldContext(element);
+  for (const text of [ctx.placeholder, ctx.ariaLabel, ctx.label, ctx.nearText]) {
+    const spec = detectDateFormatFromText(text);
+    if (spec) return spec;
+  }
+
+  if (element instanceof HTMLInputElement) {
+    const patternSpec = detectDateFormatFromPattern(element.getAttribute('pattern'));
+    if (patternSpec) return patternSpec;
+    const valueSpec = detectDateFormatFromText(element.value);
+    if (valueSpec) return valueSpec;
+    const titleSpec = detectDateFormatFromText(element.getAttribute('title'));
+    if (titleSpec) return titleSpec;
+    if (element.maxLength === 8) return COMPACT_DATE_FORMAT;
+  }
+
+  return DEFAULT_DATE_FORMAT;
+}
+
 export type TargetResolution =
   | { ok: true; target: TextField; context: FieldContext }
   | { ok: false; message: string };
@@ -146,7 +202,7 @@ export function resolveTarget(): TargetResolution {
       return { ok: false, message: '密码、验证码、支付等敏感字段不会被填充' };
     }
     if (!SUPPORTED_INPUT_TYPES.has(type)) {
-      return { ok: false, message: '当前输入框类型暂不支持，请使用文本输入框' };
+      return { ok: false, message: '当前输入框类型暂不支持，请使用文本或日期输入框' };
     }
   }
 

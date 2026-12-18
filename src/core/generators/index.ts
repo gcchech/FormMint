@@ -45,6 +45,7 @@ export interface GenerateOptions {
   mode: DataMode;
   rng?: Rng;
   multiline?: boolean;
+  regenerate?: boolean;
 }
 
 export const USCC_CHARSET = '0123456789ABCDEFGHJKLMNPQRTUWXY';
@@ -86,6 +87,10 @@ function generateDateBetween(rng: Rng, minYear: number, maxYear: number): string
   const month = int(rng, 1, 12);
   const day = int(rng, 1, new Date(year, month, 0).getDate());
   return `${year}-${pad2(month)}-${pad2(day)}`;
+}
+
+export function todayIsoDate(now: Date = new Date()): string {
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
 }
 
 export function computeIdCardCheckChar(first17: string): string {
@@ -311,8 +316,12 @@ function generateVin(rng: Rng, mode: DataMode): string {
   return `${raw.slice(0, 8)}${check}${raw.slice(9)}`;
 }
 
-function generateDate(rng: Rng, mode: DataMode): string {
-  return mode === 'test' ? '0000-00-00' : generateDateBetween(rng, 2020, 2026);
+function generateDate(rng: Rng, mode: DataMode, regenerate = false): string {
+  if (mode === 'test') return '0000-00-00';
+  const today = todayIsoDate();
+  if (!regenerate) return today;
+  const value = generateDateBetween(rng, 2020, 2026);
+  return value === today ? generateDateBetween(rng, 2020, 2026) : value;
 }
 
 function generateAmount(rng: Rng, mode: DataMode): string {
@@ -480,7 +489,7 @@ export function generateValue(kind: FieldKind, options: GenerateOptions): string
     case 'vin':
       return generateVin(rng, mode);
     case 'date':
-      return generateDate(rng, mode);
+      return generateDate(rng, mode, options.regenerate);
     case 'amount':
       return generateAmount(rng, mode);
     case 'orderNo':

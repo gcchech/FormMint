@@ -1,5 +1,6 @@
+import { formatDateValue } from '../core/dateFormat';
 import type { FieldContext } from '../core/inference';
-import { SENSITIVE_TEXT_PATTERN } from '../content/filler';
+import { SENSITIVE_TEXT_PATTERN, resolveDateFormat } from '../content/filler';
 import { ext as api } from '../shared/browser';
 import { cloneDefaultSettings, isHostDisabled, type Settings } from '../shared/settings';
 import type {
@@ -98,7 +99,17 @@ interface FillAggregate {
   timer?: number;
 }
 
-const ALLOWED_TYPES = new Set(['text', 'search', 'tel', 'email', 'url', 'number']);
+const ALLOWED_TYPES = new Set([
+  'text',
+  'search',
+  'tel',
+  'email',
+  'url',
+  'number',
+  'date',
+  'month',
+  'datetime-local',
+]);
 const MAX_RESULTS = 2000;
 const SKIP_TAGS = new Set([
   'HTML',
@@ -562,9 +573,13 @@ function main(): void {
       const ranked = bridge.classify(context, settings.enabledKinds);
       const top = ranked?.[0];
       if (!top || !(top.score > 0)) return { kind: null, value: '', score: 0 };
+      let value = bridge.generate(top.kind, { mode: settings.defaultMode });
+      if (top.kind === 'date' || top.kind === 'birthDate') {
+        value = formatDateValue(value, resolveDateFormat(element, context));
+      }
       return {
         kind: top.kind,
-        value: bridge.generate(top.kind, { mode: settings.defaultMode }),
+        value,
         score: top.score,
       };
     } catch {

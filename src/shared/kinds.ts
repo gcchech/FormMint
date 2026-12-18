@@ -249,7 +249,7 @@ export const KIND_META: Record<FieldKind, KindMeta> = {
   birthDate: {
     kind: 'birthDate',
     label: '出生日期',
-    description: 'YYYY-MM-DD，1972–2003 年',
+    description: '1972–2003 年，自动适配日期格式',
     realisticSample: '1995-06-12',
     testSample: '1900-01-01',
   },
@@ -382,8 +382,8 @@ export const KIND_META: Record<FieldKind, KindMeta> = {
   date: {
     kind: 'date',
     label: '日期',
-    description: 'YYYY-MM-DD 日期',
-    realisticSample: '2025-03-18',
+    description: '默认填充当天日期，自动适配常见日期格式，支持原生日期控件',
+    realisticSample: '当天日期',
     testSample: '0000-00-00',
   },
   amount: {

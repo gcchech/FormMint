@@ -107,6 +107,8 @@ async function openFixture(page: Page): Promise<void> {
       <div class="field"><label class="field-label" for="scan-bank">银行卡号</label><input id="scan-bank" autocomplete="off" /></div>
       <div class="field"><label class="field-label" for="scan-member">会员卡号</label><input id="scan-member" autocomplete="off" /></div>
       <div class="field"><label class="field-label" for="scan-project">项目简介</label><textarea id="scan-project" rows="2"></textarea></div>
+      <div class="field"><label class="field-label" for="scan-date">入住日期</label><input id="scan-date" type="date" /></div>
+      <div class="field"><label class="field-label" for="scan-birth">出生日期</label><input id="scan-birth" placeholder="YYYY年MM月DD日" /></div>
     `;
   });
   await page.addScriptTag({ path: contentScriptPath });
@@ -212,6 +214,8 @@ async function readForm(page: Page): Promise<Record<string, string | boolean>> {
       member: value('#scan-member'),
       bank: value('#scan-bank'),
       note: value('#scan-project'),
+      date: value('#scan-date'),
+      birth: value('#scan-birth'),
       gender:
         (document.querySelector('input[name="scan-gender"]:checked') as HTMLInputElement | null)
           ?.value ?? '',
@@ -221,10 +225,17 @@ async function readForm(page: Page): Promise<Record<string, string | boolean>> {
   });
 }
 
+function localTodayIso(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 test('整页扫描面板：枚举推荐、敏感字段保护、中文搜索、一键填入与撤销', async ({ page }) => {
   await openFixture(page);
   const results = await startScan(page);
-  expect(results).toHaveLength(7);
+  const isoToday = localTodayIso();
+  expect(results).toHaveLength(9);
 
   const panel = page.locator('.fm-scan-panel');
   await expect(panel).toBeVisible();
@@ -262,6 +273,16 @@ test('整页扫描面板：枚举推荐、敏感字段保护、中文搜索、�
   await expect(noteRow).toContainText('projectIntro');
   await expect(noteRow).toContainText('推荐:');
 
+  const dateRow = panel.locator('.fm-scan-row', { hasText: 'CSS: #scan-date' });
+  await expect(dateRow).toContainText('date');
+  await expect(dateRow.locator('.fm-scan-value')).toContainText(`推荐: ${isoToday}`);
+
+  const birthRow = panel.locator('.fm-scan-row', { hasText: 'CSS: #scan-birth' });
+  await expect(birthRow).toContainText('birthDate');
+  await expect(birthRow.locator('.fm-scan-value')).toContainText(
+    /推荐: (?:19[7-9]\d|200[0-3])年\d{2}月\d{2}日/,
+  );
+
   const search = panel.locator('.fm-scan-search');
   await search.fill('项目简介');
   await expect(panel.locator('.fm-scan-row')).toHaveCount(1);
@@ -285,6 +306,8 @@ test('整页扫描面板：枚举推荐、敏感字段保护、中文搜索、�
   expect(filled.bank).toBe('');
   expect(String(filled.note).length).toBeGreaterThan(40);
   expect(String(filled.note)).toContain('\n');
+  expect(String(filled.date)).toBe(isoToday);
+  expect(String(filled.birth)).toMatch(/^(?:19[7-9]\d|200[0-3])年\d{2}月\d{2}日$/);
   expect(filled.gender).toBe('m');
   expect(filled.agree).toBe(true);
 
@@ -298,6 +321,8 @@ test('整页扫描面板：枚举推荐、敏感字段保护、中文搜索、�
   expect(restored.member).toBe('');
   expect(restored.bank).toBe('');
   expect(restored.note).toBe('');
+  expect(restored.date).toBe('');
+  expect(restored.birth).toBe('');
   expect(restored.gender).toBe('');
   expect(restored.agree).toBe(false);
 

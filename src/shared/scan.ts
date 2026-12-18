@@ -98,7 +98,10 @@ export interface ScanFillResultMessage {
 }
 
 export interface FormMintBridge {
-  generate: (kind: FieldKind, options?: { mode?: DataMode; multiline?: boolean }) => string;
+  generate: (
+    kind: FieldKind,
+    options?: { mode?: DataMode; multiline?: boolean; regenerate?: boolean },
+  ) => string;
   buildContext: (element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement) => FieldContext;
   classify: (context: FieldContext, enabledKinds?: readonly FieldKind[]) => RankedKind[];
   kinds: readonly FieldKind[];

@@ -39,6 +39,20 @@ describe('field inference', () => {
     expect(top({ placeholder: '请输入座机号' })).toBe('landline');
   });
 
+  it('recognizes native date inputs and date format hints', () => {
+    expect(top({ type: 'date' })).toBe('date');
+    expect(top({ type: 'month' })).toBe('date');
+    expect(top({ type: 'datetime-local' })).toBe('date');
+    expect(top({ placeholder: 'YYYY-MM-DD' })).toBe('date');
+    expect(top({ placeholder: 'YYYY年MM月DD日' })).toBe('date');
+    expect(top({ placeholder: 'MM/DD/YYYY' })).toBe('date');
+    expect(top({ placeholder: 'YYYYMMDD' })).toBe('date');
+    expect(top({ placeholder: '例如 2025-03-18' })).toBe('date');
+    expect(top({ label: '出生日期', type: 'date' })).toBe('birthDate');
+    expect(top({ label: '出生日期', placeholder: 'YYYY-MM-DD' })).toBe('birthDate');
+    expect(top({ label: '出生日期', placeholder: 'YYYY/MM/DD' })).toBe('birthDate');
+  });
+
   it('handles English labels and autocomplete hints', () => {
     expect(top({ label: 'Email Address', type: 'email' })).toBe('email');
     expect(top({ label: 'Full Name' })).toBe('name');
