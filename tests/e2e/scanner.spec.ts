@@ -14,6 +14,7 @@ interface ScanEntryPayload {
   optionValue: string | null;
   checked: boolean | null;
   css: string;
+  text?: string;
 }
 
 async function installMock(page: Page): Promise<void> {
@@ -162,6 +163,44 @@ async function startScan(page: Page, requestId = 'req-1'): Promise<ScanEntryPayl
     { id: requestId, results, payload },
   );
   return results;
+}
+
+async function waitForFrameUpdate(page: Page): Promise<ScanEntryPayload[]> {
+  return page.evaluate(async () => {
+    const outbox = (window as any).__scanMock.outbox as any[];
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      const hit = outbox.filter((message) => message?.type === 'FORM_MINT_SCAN_FRAME_UPDATE').pop();
+      if (hit) return hit.payload.entries as ScanEntryPayload[];
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+    throw new Error('未收到增量重扫结果');
+  });
+}
+
+async function openElementDialog(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const overlay = document.createElement('div');
+    overlay.id = 'test-dialog-overlay';
+    overlay.className = 'el-overlay';
+    overlay.style.cssText =
+      'position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4);';
+    overlay.innerHTML = `
+      <div class="el-dialog" role="dialog" aria-modal="true" style="width: 520px; padding: 16px; background: #fff;">
+        <h3>新增司机</h3>
+        <div class="field"><label class="field-label" for="dlg-name">姓名</label><input id="dlg-name" autocomplete="off" /></div>
+        <div class="field"><label class="field-label" for="dlg-mobile">联系电话</label><input id="dlg-mobile" autocomplete="off" /></div>
+        <div class="field">
+          <label class="field-label" for="dlg-gender">性别</label>
+          <select id="dlg-gender">
+            <option value="">请选择</option>
+            <option value="m">男</option>
+            <option value="f">女</option>
+          </select>
+        </div>
+      </div>
+    `;
+    document.body.append(overlay);
+  });
 }
 
 async function relayAction(page: Page, actionType: string): Promise<any> {
@@ -329,4 +368,100 @@ test('整页扫描面板：枚举推荐、敏感字段保护、中文搜索、�
   await panel.locator('.fm-scan-icon-btn').click();
   await expect(page.locator('.fm-scan-panel')).toHaveCount(0);
   await expect(page.locator('.fm-scan-badge')).toHaveCount(0);
+});
+
+test('弹窗打开时仅扫描弹窗内控件，关闭后恢复整页扫描', async ({ page }) => {
+  await openFixture(page);
+  await openElementDialog(page);
+
+  const modalResults = await startScan(page, 'req-modal');
+  expect(modalResults.map((entry) => entry.css).sort()).toEqual([
+    '#dlg-gender',
+    '#dlg-mobile',
+    '#dlg-name',
+  ]);
+
+  const panel = page.locator('.fm-scan-panel');
+  await expect(panel.locator('.fm-scan-stats')).toContainText('共 3 项');
+  await expect(panel.locator('.fm-scan-row')).toHaveCount(3);
+  await expect(page.locator('.fm-scan-badge')).toHaveCount(3);
+  await expect(panel).not.toContainText('#scan-name');
+
+  await page.evaluate(() => {
+    const marker = document.createElement('div');
+    marker.id = 'modal-mutation-marker';
+    document.body.append(marker);
+  });
+  const updated = await waitForFrameUpdate(page);
+  expect(updated.map((entry) => entry.css).sort()).toEqual([
+    '#dlg-gender',
+    '#dlg-mobile',
+    '#dlg-name',
+  ]);
+
+  await page.evaluate(() => document.querySelector('#test-dialog-overlay')?.remove());
+  const fullResults = await startScan(page, 'req-modal-closed');
+  expect(fullResults).toHaveLength(9);
+  expect(fullResults.some((entry) => entry.css === '#scan-name')).toBe(true);
+});
+
+test('原生 dialog 与自定义 aria-modal 弹窗同样限制扫描范围', async ({ page }) => {
+  await openFixture(page);
+  await page.evaluate(() => {
+    const dialog = document.createElement('dialog');
+    dialog.id = 'native-dialog';
+    dialog.innerHTML = `
+      <div class="field"><label class="field-label" for="native-dialog-name">姓名</label><input id="native-dialog-name" autocomplete="off" /></div>
+      <div class="field"><label class="field-label" for="native-dialog-date">入住日期</label><input id="native-dialog-date" type="date" /></div>
+    `;
+    document.body.append(dialog);
+    (dialog as HTMLDialogElement).showModal();
+  });
+
+  const nativeResults = await startScan(page, 'req-native-dialog');
+  expect(nativeResults.map((entry) => entry.css).sort()).toEqual([
+    '#native-dialog-date',
+    '#native-dialog-name',
+  ]);
+
+  await page.evaluate(() => (document.querySelector('#native-dialog') as HTMLDialogElement).close());
+  const closedResults = await startScan(page, 'req-native-closed');
+  expect(closedResults).toHaveLength(9);
+
+  await page.evaluate(() => {
+    const wrapper = document.createElement('div');
+    wrapper.id = 'custom-modal';
+    wrapper.style.cssText =
+      'position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.3);';
+    wrapper.innerHTML = `
+      <div role="dialog" aria-modal="true" style="width: 480px; padding: 16px; background: #fff;">
+        <div class="field"><label class="field-label" for="custom-company">公司名称</label><input id="custom-company" autocomplete="off" /></div>
+      </div>
+    `;
+    document.body.append(wrapper);
+  });
+
+  const customResults = await startScan(page, 'req-custom-modal');
+  expect(customResults.map((entry) => entry.css)).toEqual(['#custom-company']);
+});
+
+test('页面变更增量重扫不会把扫描面板自身控件识别为表单控件', async ({ page }) => {
+  await openFixture(page);
+  const results = await startScan(page, 'req-self');
+  expect(results).toHaveLength(9);
+
+  const panel = page.locator('.fm-scan-panel');
+  await expect(panel.locator('.fm-scan-search')).toBeVisible();
+  await expect(panel.locator('.fm-scan-select')).toHaveCount(3);
+
+  await page.evaluate(() => {
+    const marker = document.createElement('div');
+    marker.id = 'self-scan-marker';
+    document.body.append(marker);
+  });
+  const updated = await waitForFrameUpdate(page);
+  expect(updated).toHaveLength(9);
+  expect(updated.some((entry) => entry.css.includes('按类型中文名搜索'))).toBe(false);
+  expect(updated.some((entry) => entry.text?.includes('全部类别'))).toBe(false);
+  expect(updated.some((entry) => entry.css === '#scan-name')).toBe(true);
 });

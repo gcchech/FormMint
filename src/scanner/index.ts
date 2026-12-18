@@ -128,6 +128,30 @@ const SKIP_TAGS = new Set([
 ]);
 const STABILITY_RANK: Record<Stability, number> = { high: 0, medium: 1, low: 2 };
 const FORM_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+const OWN_ROOT_IDS = new Set(['formmint-scanner-root', 'form-mint-root']);
+const MODAL_CLASS_TOKENS = new Set([
+  'el-dialog',
+  'el-message-box',
+  'el-drawer',
+  'ant-modal',
+  'ant-drawer-content-wrapper',
+  'modal-dialog',
+  'n-modal',
+  'n-drawer',
+  'MuiDialog-paper',
+  'MuiDrawer-paper',
+  't-dialog',
+  't-drawer',
+  'arco-modal',
+  'arco-drawer',
+  'ivu-modal',
+  'p-dialog',
+  'q-dialog',
+  'van-dialog',
+  'layui-layer',
+]);
+const MODAL_OVERLAY_SELECTOR =
+  '.el-overlay, .ant-modal-root, .ant-modal-wrap, .n-modal-container, .MuiModal-root, .t-dialog__ctx, .arco-modal-container, .ivu-modal-mask, .p-dialog-mask, .layui-layer-shade, .van-overlay';
 const DYNAMIC = /(?:^|[^a-z0-9])(?:[a-f0-9]{8,}|\d{5,}|(?:tmp|rand|random|hash|uid|uuid)[_-]?\d*|v?\d{1,3}\.\d{1,3})(?:$|[^a-z0-9])/i;
 const ENUM_RULES: readonly EnumRule[] = [
   {
@@ -247,15 +271,21 @@ function main(): void {
     }
   }
 
+  function parentAcrossShadow(element: Element): Element | null {
+    if (element.parentElement) return element.parentElement;
+    const root = element.getRootNode();
+    return root instanceof ShadowRoot ? root.host : null;
+  }
+
   function isVisible(element: Element): boolean {
     if (!element || element.nodeType !== 1) return false;
     if (SKIP_TAGS.has(element.tagName)) return false;
-    if (element.closest("[hidden], [aria-hidden='true']")) return false;
-    if (element.id === 'formmint-scanner-root') return false;
     const rect = element.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return false;
     let node: Element | null = element;
     while (node && node.nodeType === 1) {
+      if (node.hasAttribute('hidden') || node.getAttribute('aria-hidden') === 'true') return false;
+      if (OWN_ROOT_IDS.has(node.id)) return false;
       const style = getComputedStyle(node);
       if (
         style.display === 'none' ||
@@ -264,9 +294,99 @@ function main(): void {
       ) {
         return false;
       }
-      node = node.parentElement;
+      node = parentAcrossShadow(node);
     }
     return true;
+  }
+
+  function isKnownModalClass(element: Element): boolean {
+    const classes = element.classList;
+    if (!classes || classes.length === 0) return false;
+    for (const name of Array.from(classes)) {
+      if (MODAL_CLASS_TOKENS.has(name)) return true;
+    }
+    return classes.contains('modal') && (classes.contains('show') || classes.contains('in'));
+  }
+
+  function matchesModalCandidate(element: Element): boolean {
+    if (element.tagName === 'DIALOG' && element.hasAttribute('open')) return true;
+    if (element.getAttribute('aria-modal') === 'true') return true;
+    if (isKnownModalClass(element)) return true;
+    const role = element.getAttribute('role');
+    return role === 'dialog' || role === 'alertdialog';
+  }
+
+  function hasOverlayAncestor(element: Element): boolean {
+    let node: Element | null = element;
+    while (node) {
+      if (node.matches(MODAL_OVERLAY_SELECTOR)) return true;
+      node = parentAcrossShadow(node);
+    }
+    return false;
+  }
+
+  function isModalSurface(element: Element): boolean {
+    if (element.tagName === 'DIALOG' && element.hasAttribute('open')) return true;
+    if (element.getAttribute('aria-modal') === 'true') return true;
+    if (isKnownModalClass(element)) return true;
+    const role = element.getAttribute('role');
+    if (role !== 'dialog' && role !== 'alertdialog') return false;
+    if (hasOverlayAncestor(element)) return true;
+    let node: Element | null = element;
+    while (node && node !== document.body && node !== document.documentElement) {
+      const position = getComputedStyle(node).position;
+      if (position === 'fixed' || position === 'absolute') return true;
+      node = parentAcrossShadow(node);
+    }
+    return false;
+  }
+
+  function stackingZIndex(element: Element): number {
+    let max = 0;
+    let node: Element | null = element;
+    while (node && node !== document.documentElement) {
+      const parsed = Number.parseInt(getComputedStyle(node).zIndex, 10);
+      if (Number.isFinite(parsed) && parsed > max) max = parsed;
+      node = parentAcrossShadow(node);
+    }
+    return max;
+  }
+
+  function isWithinScope(element: Element, scope: Element): boolean {
+    let node: Element | null = element;
+    while (node) {
+      if (node === scope) return true;
+      node = parentAcrossShadow(node);
+    }
+    return false;
+  }
+
+  function collectScanElements(): FormControl[] {
+    const controls: FormControl[] = [];
+    const candidates: Element[] = [];
+    const walk = (root: Document | ShadowRoot): void => {
+      for (const element of Array.from(root.querySelectorAll('*'))) {
+        if (OWN_ROOT_IDS.has(element.id)) continue;
+        if (matchesModalCandidate(element)) candidates.push(element);
+        if (FORM_TAGS.has(element.tagName)) controls.push(element as FormControl);
+        if (element.shadowRoot) walk(element.shadowRoot);
+      }
+    };
+    walk(document);
+
+    let modal: Element | null = null;
+    let modalZ = -1;
+    for (const candidate of candidates) {
+      if (!isModalSurface(candidate) || !isVisible(candidate)) continue;
+      const z = stackingZIndex(candidate);
+      if (z >= modalZ) {
+        modal = candidate;
+        modalZ = z;
+      }
+    }
+    if (!modal) return controls;
+    const scope = modal;
+    return controls.filter((element) => isWithinScope(element, scope));
   }
 
   function detectControlType(element: Element): ControlType | null {
@@ -587,13 +707,6 @@ function main(): void {
     }
   }
 
-  function collectElements(root: Document | ShadowRoot, output: FormControl[]): void {
-    for (const element of Array.from(root.querySelectorAll('*'))) {
-      if (FORM_TAGS.has(element.tagName)) output.push(element as FormControl);
-      if (element.shadowRoot) collectElements(element.shadowRoot, output);
-    }
-  }
-
   async function scanLocal(): Promise<{ entries: ScanEntry[]; error: string | null; debug: ScanDebug }> {
     const settings = await getSettings();
     if (isHostDisabled(location.hostname, settings.disabledDomains)) {
@@ -604,8 +717,7 @@ function main(): void {
       };
     }
 
-    const elements: FormControl[] = [];
-    collectElements(document, elements);
+    const elements = collectScanElements();
     const visibleElements = elements.filter(isVisible);
     const label = frameLabel();
     const results: ScanEntry[] = [];
@@ -1003,7 +1115,7 @@ function main(): void {
     const hint = make(
       'div',
       'fm-scan-hint',
-      '已收窄为表单控件（输入框/下拉/单选/复选）。勾选后填入；点击条目可定位。选择器和 XPath 仅在所属帧内有效。',
+      '已收窄为表单控件（输入框/下拉/单选/复选）；检测到弹窗时仅扫描弹窗内控件。勾选后填入；点击条目可定位。选择器和 XPath 仅在所属帧内有效。',
     );
 
     function drawList(): void {
