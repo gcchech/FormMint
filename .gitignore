@@ -6,6 +6,7 @@ release/
 test-results/
 playwright-report/
 blob-report/
+.workbuddy/
 .vite/
 *.local
 .DS_Store

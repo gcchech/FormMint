@@ -44,6 +44,13 @@
   padding: 12px 14px;
   background: linear-gradient(135deg, #f0fdfa, #fff 72%);
   border-bottom: 1px solid #ecfdf5;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.fm-scan-panel.is-dragging .fm-scan-header {
+  cursor: grabbing;
 }
 
 .fm-scan-title {

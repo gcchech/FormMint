@@ -231,6 +231,18 @@ function main(): void {
   let rescanTimer: number | null = null;
   let panelClosed = false;
   let searchText = '';
+  let panelOffset: { x: number; y: number } | null = null;
+  let categoryFilterValue: 'all' | 'fillable' | 'unfilled' = 'all';
+  let sourceFilterValue = 'all';
+  let controlTypeFilterValue = 'all';
+  const CONTROL_LABELS: Record<string, string> = {
+    text: '输入框',
+    textarea: '文本域',
+    select: '下拉',
+    'select-multiple': '多选下拉',
+    radio: '单选',
+    checkbox: '复选',
+  };
   const snapshots = new Map<string, Snapshot>();
   const fillAggregation = new Map<string, FillAggregate>();
 
@@ -856,6 +868,7 @@ function main(): void {
 
     window.addEventListener('scroll', positionOverlays, { passive: true, capture: true });
     window.addEventListener('resize', positionOverlays, { passive: true });
+    window.addEventListener('resize', clampPanelOnResize, { passive: true });
     return shadowRoot;
   }
 
@@ -962,6 +975,81 @@ function main(): void {
     return node;
   }
 
+  function clampPanelOffset(x: number, y: number, panel: HTMLElement): { x: number; y: number } {
+    const edge = 8;
+    const maxX = Math.max(edge, window.innerWidth - panel.offsetWidth - edge);
+    const maxY = Math.max(edge, window.innerHeight - panel.offsetHeight - edge);
+    return {
+      x: Math.min(Math.max(edge, x), maxX),
+      y: Math.min(Math.max(edge, y), maxY),
+    };
+  }
+
+  function applyPanelPosition(panel: HTMLElement): void {
+    if (!panelOffset) return;
+    const next = clampPanelOffset(panelOffset.x, panelOffset.y, panel);
+    panelOffset = next;
+    panel.style.right = 'auto';
+    panel.style.left = `${Math.round(next.x)}px`;
+    panel.style.top = `${Math.round(next.y)}px`;
+  }
+
+  function makePanelDraggable(panel: HTMLElement, handle: HTMLElement): void {
+    handle.addEventListener('pointerdown', (event: PointerEvent) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if ((event.target as HTMLElement | null)?.closest('.fm-scan-icon-btn')) return;
+
+      const rect = panel.getBoundingClientRect();
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const originX = rect.left;
+      const originY = rect.top;
+      const pointerId = event.pointerId;
+
+      try {
+        handle.setPointerCapture(pointerId);
+      } catch {
+        // Pointer capture may be unavailable.
+      }
+      panel.classList.add('is-dragging');
+      event.preventDefault();
+
+      const onMove = (moveEvent: PointerEvent): void => {
+        if (moveEvent.pointerId !== pointerId) return;
+        panelOffset = clampPanelOffset(
+          originX + moveEvent.clientX - startX,
+          originY + moveEvent.clientY - startY,
+          panel,
+        );
+        panel.style.right = 'auto';
+        panel.style.left = `${Math.round(panelOffset.x)}px`;
+        panel.style.top = `${Math.round(panelOffset.y)}px`;
+      };
+      const onEnd = (endEvent: PointerEvent): void => {
+        if (endEvent.pointerId !== pointerId) return;
+        handle.removeEventListener('pointermove', onMove);
+        handle.removeEventListener('pointerup', onEnd);
+        handle.removeEventListener('pointercancel', onEnd);
+        panel.classList.remove('is-dragging');
+        try {
+          if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+        } catch {
+          // Ignore capture release failures.
+        }
+      };
+      handle.addEventListener('pointermove', onMove);
+      handle.addEventListener('pointerup', onEnd);
+      handle.addEventListener('pointercancel', onEnd);
+    });
+  }
+
+  function clampPanelOnResize(): void {
+    if (!panelOffset || !panelHost) return;
+    const panel = panelHost.querySelector<HTMLElement>('.fm-scan-panel');
+    if (!panel) return;
+    applyPanelPosition(panel);
+  }
+
   function closePanel(): void {
     panelClosed = true;
     observer?.disconnect();
@@ -988,6 +1076,8 @@ function main(): void {
     const body = make('div', 'fm-scan-loading', '正在扫描整页元素…');
     panel.append(header, body);
     panelHost?.append(panel);
+    applyPanelPosition(panel);
+    makePanelDraggable(panel, header);
   }
 
   function matchesSearch(entry: ScanEntry, query: string): boolean {
@@ -1025,7 +1115,7 @@ function main(): void {
       make('span', 'fm-scan-stat', `共 ${allEntries.length} 项`),
       make('span', 'fm-scan-stat is-fill', `可填入 ${fillableCount}`),
       make('span', 'fm-scan-stat', `控件 ${allEntries.length}`),
-      make('span', 'fm-scan-stat', `来源 ${frameSummaries.length} 帧`),
+      make('span', 'fm-scan-stat', `来源 ${frameSummaries.length} 个`),
     );
 
     const searchRow = make('div', 'fm-scan-search-row');
@@ -1049,48 +1139,79 @@ function main(): void {
     searchRow.append(searchInput, clearSearch);
 
     const toolbar = make('div', 'fm-scan-toolbar');
+
+    // 类别：全部 / 仅可填入 / 仅未识别
     const categoryFilter = make('select', 'fm-scan-select');
+    categoryFilter.setAttribute('aria-label', '按填入状态筛选');
+    categoryFilter.title = '按填入状态筛选';
     const categoryOptions: Array<[string, string]> = [
-      ['all', '全部类别'],
+      ['all', '全部字段'],
       ['fillable', '仅可填入'],
-      ['matchable', '仅表单控件'],
+      ['unfilled', '仅未识别'],
     ];
     categoryOptions.forEach(([value, label]) => {
       const option = make('option', '', label);
       option.value = value;
       categoryFilter.append(option);
     });
-    const frameFilter = make('select', 'fm-scan-select');
-    const frameOptions: Array<[string, string]> = [['all', '全部帧']];
-    const seenFrames = new Set<string>();
+    categoryFilter.value = categoryFilterValue;
+
+    // 来源：仅在实际存在多个来源时显示，单帧场景隐藏
+    const sources: Array<{ id: string; label: string }> = [];
+    const seenSources = new Set<string>();
     allEntries.forEach((entry) => {
       const key = entry.scanId ?? '';
-      if (!seenFrames.has(key)) {
-        seenFrames.add(key);
-        frameOptions.push([
-          key,
-          `${entry.frameLabel} · ${entry.frameUrl.replace(/^https?:\/\//, '').slice(0, 28)}`,
-        ]);
-      }
+      if (seenSources.has(key)) return;
+      seenSources.add(key);
+      const name =
+        entry.frameLabel === 'top' ? '主页面' : `子页面 ${entry.frameLabel}`;
+      sources.push({ id: key, label: name });
     });
-    frameOptions.forEach(([value, label]) => {
+    const showSourceFilter = sources.length > 1;
+    const sourceFilter = make('select', 'fm-scan-select');
+    sourceFilter.setAttribute('aria-label', '按来源页面筛选');
+    sourceFilter.title = '按来源页面筛选';
+    if (showSourceFilter) {
+      const sourceOptions: Array<[string, string]> = [['all', '全部来源']];
+      sources.forEach((source) => sourceOptions.push([source.id, source.label]));
+      sourceOptions.forEach(([value, label]) => {
+        const option = make('option', '', label);
+        option.value = value;
+        sourceFilter.append(option);
+      });
+      sourceFilter.value = sources.some((item) => item.id === sourceFilterValue)
+        ? sourceFilterValue
+        : 'all';
+      sourceFilterValue = sourceFilter.value;
+    } else {
+      sourceFilterValue = 'all';
+    }
+
+    // 控件类型：从实际结果中提取，替代技术性的"稳定性"筛选
+    const presentTypes = Array.from(
+      new Set(allEntries.map((entry) => entry.controlType).filter(Boolean)),
+    );
+    const controlTypeFilter = make('select', 'fm-scan-select');
+    controlTypeFilter.setAttribute('aria-label', '按控件类型筛选');
+    controlTypeFilter.title = '按控件类型筛选';
+    const controlTypeOptions: Array<[string, string]> = [['all', '全部控件']];
+    presentTypes.forEach((type) =>
+      controlTypeOptions.push([type, CONTROL_LABELS[type] ?? type]),
+    );
+    controlTypeOptions.forEach(([value, label]) => {
       const option = make('option', '', label);
       option.value = value;
-      frameFilter.append(option);
+      controlTypeFilter.append(option);
     });
-    const stabilityFilter = make('select', 'fm-scan-select');
-    const stabilityOptions: Array<[string, string]> = [
-      ['all', '全部稳定性'],
-      ['high', '高'],
-      ['medium', '中'],
-      ['low', '低'],
-    ];
-    stabilityOptions.forEach(([value, label]) => {
-      const option = make('option', '', label);
-      option.value = value;
-      stabilityFilter.append(option);
-    });
-    toolbar.append(categoryFilter, frameFilter, stabilityFilter);
+    controlTypeFilter.value = presentTypes.some((type) => type === controlTypeFilterValue)
+      ? controlTypeFilterValue
+      : 'all';
+    controlTypeFilterValue = controlTypeFilter.value;
+
+    const visibleFilters = showSourceFilter ? 3 : 2;
+    toolbar.style.gridTemplateColumns = `repeat(${visibleFilters}, minmax(0, 1fr))`;
+    toolbar.append(categoryFilter, controlTypeFilter);
+    if (showSourceFilter) toolbar.append(sourceFilter);
 
     const actions = make('div', 'fm-scan-actions');
     const fillSelected = make('button', 'fm-scan-btn is-primary', '填入勾选');
@@ -1120,14 +1241,23 @@ function main(): void {
 
     function drawList(): void {
       list.replaceChildren();
-      const category = categoryFilter.value;
-      const frame = frameFilter.value;
-      const stability = stabilityFilter.value;
       const visible = allEntries.filter((entry) => {
-        if (category === 'fillable' && !entry.fillable) return false;
-        if (category === 'matchable' && !entry.matchable) return false;
-        if (frame !== 'all' && entry.scanId !== frame) return false;
-        if (stability !== 'all' && entry.stability !== stability) return false;
+        const canFill = entry.fillable && Boolean(entry.value);
+        if (categoryFilterValue === 'fillable' && !canFill) return false;
+        if (categoryFilterValue === 'unfilled' && canFill) return false;
+        if (
+          showSourceFilter &&
+          sourceFilterValue !== 'all' &&
+          (entry.scanId ?? '') !== sourceFilterValue
+        ) {
+          return false;
+        }
+        if (
+          controlTypeFilterValue !== 'all' &&
+          entry.controlType !== controlTypeFilterValue
+        ) {
+          return false;
+        }
         if (!matchesSearch(entry, searchText)) return false;
         return true;
       });
@@ -1229,13 +1359,26 @@ function main(): void {
       });
     }
 
-    [categoryFilter, frameFilter, stabilityFilter].forEach((select) =>
-      select.addEventListener('change', drawList),
-    );
+    categoryFilter.addEventListener('change', () => {
+      categoryFilterValue = categoryFilter.value as typeof categoryFilterValue;
+      drawList();
+    });
+    controlTypeFilter.addEventListener('change', () => {
+      controlTypeFilterValue = controlTypeFilter.value;
+      drawList();
+    });
+    if (showSourceFilter) {
+      sourceFilter.addEventListener('change', () => {
+        sourceFilterValue = sourceFilter.value;
+        drawList();
+      });
+    }
     drawList();
 
     panel.append(header, stats, searchRow, toolbar, actions, list, hint);
     panelHost?.append(panel);
+    applyPanelPosition(panel);
+    makePanelDraggable(panel, header);
   }
 
   function updateHovered(globalIndex: number | null): void {
