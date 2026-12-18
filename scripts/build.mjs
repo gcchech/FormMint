@@ -66,6 +66,13 @@ function createBuildOptions(outDir, esbuildTarget) {
     },
     {
       ...common,
+      entryPoints: [path.join(root, 'src/scanner/index.ts')],
+      outfile: path.join(outDir, 'scanner.js'),
+      format: 'iife',
+      loader: { '.css': 'text' },
+    },
+    {
+      ...common,
       entryPoints: [path.join(root, 'src/options/index.ts')],
       outfile: path.join(outDir, 'options.js'),
       format: 'iife',

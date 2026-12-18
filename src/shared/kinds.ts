@@ -645,6 +645,7 @@ export interface CommandDef {
 }
 
 export const COMMAND_DEFS: readonly CommandDef[] = [
+  { name: 'open-scanner', label: '一键扫描整页', description: '扫描当前标签页表单控件并生成推荐值' },
   { name: 'open-picker', label: '打开数据面板', description: '在当前输入框旁显示合成数据面板' },
   { name: 'fill-mobile', label: '直接填入手机号', description: '生成并填入手机号，不展示面板' },
   { name: 'fill-email', label: '直接填入邮箱', description: '生成并填入邮箱，不展示面板' },

@@ -30,21 +30,38 @@ test('扩展可加载，设置页可读取并保存配置', async () => {
       const commands = await chrome.commands.getAll();
       return Object.fromEntries(commands.map((command) => [command.name ?? '', command.shortcut ?? '']));
     });
-    expect(Object.keys(commandShortcuts).filter((name) => name !== '_execute_action')).toHaveLength(8);
-    // Linux 上 Alt+1/2/3 被浏览器占用为切换标签页，扩展改用 Alt+Shift+1/2/3
+    expect(Object.keys(commandShortcuts).filter((name) => name !== '_execute_action')).toHaveLength(9);
+    // Linux 上 Alt+1/2 被浏览器占用为切换标签页，扩展改用 Alt+Shift+1/2
     const linux = process.platform === 'linux';
+    expect(commandShortcuts['open-scanner']).toBe('Alt+Shift+S');
     expect(commandShortcuts['open-picker']).toBe('Alt+S');
     expect(commandShortcuts['fill-mobile']).toBe(linux ? 'Alt+Shift+1' : 'Alt+1');
     expect(commandShortcuts['fill-email']).toBe(linux ? 'Alt+Shift+2' : 'Alt+2');
-    expect(commandShortcuts['fill-id-card']).toBe(linux ? 'Alt+Shift+3' : 'Alt+3');
+    expect(commandShortcuts['fill-id-card']).toBe('');
     expect(commandShortcuts['fill-name']).toBe('');
 
     const page = await context.newPage();
     await page.goto(`chrome-extension://${extensionId}/options.html`);
     await expect(page.locator('h1')).toHaveText('FormMint');
     await expect(page.locator('.kind-card')).toHaveCount(KIND_COUNT);
-    await expect(page.locator('.shortcut-row')).toHaveCount(8);
+    await expect(page.locator('.shortcut-row')).toHaveCount(9);
     await expect(page.locator('.mode-card[data-mode="realistic"]')).toHaveClass(/is-active/);
+
+    const kindSearch = page.locator('#kind-search');
+    const kindEmpty = page.locator('#kind-empty');
+    await expect(kindEmpty).toBeHidden();
+    await kindSearch.fill('学号');
+    const matchedKinds = page.locator('.kind-card');
+    await expect(matchedKinds.first()).toBeVisible();
+    expect(await matchedKinds.count()).toBeGreaterThan(0);
+    expect(await matchedKinds.count()).toBeLessThan(KIND_COUNT);
+    await expect(page.locator('.kind-card[data-kind="studentId"]')).toHaveCount(1);
+    await kindSearch.fill('不存在的类型名');
+    await expect(page.locator('.kind-card')).toHaveCount(0);
+    await expect(kindEmpty).toBeVisible();
+    await kindSearch.fill('');
+    await expect(page.locator('.kind-card')).toHaveCount(KIND_COUNT);
+    await expect(kindEmpty).toBeHidden();
 
     await page.locator('.mode-card[data-mode="test"]').click();
     await expect(page.locator('.mode-card[data-mode="test"]')).toHaveClass(/is-active/);

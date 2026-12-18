@@ -192,6 +192,27 @@
   text-overflow: ellipsis;
 }
 
+.fm-search {
+  flex: none;
+  display: block;
+  width: calc(100% - 28px);
+  margin: 0 14px 6px;
+  padding: 6px 9px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #0f172a;
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.fm-search:focus {
+  border-color: #14b8a6;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.12);
+}
+
 .fm-list {
   display: flex;
   flex-direction: column;

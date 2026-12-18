@@ -42,6 +42,17 @@ describe('browser manifests', () => {
     expect(manifest.browser_specific_settings).toBeUndefined();
   });
 
+  it('keeps the browser limit on suggested shortcuts and wires the scanner command', () => {
+    const manifest = createManifest(base, 'chromium');
+    const commands = Object.values(manifest.commands) as Array<{
+      suggested_key?: Record<string, string>;
+    }>;
+    expect(commands.filter((command) => command.suggested_key)).toHaveLength(4);
+    expect(manifest.commands['open-scanner'].suggested_key).toEqual({ default: 'Alt+Shift+S' });
+    expect(manifest.commands['fill-id-card'].suggested_key).toBeUndefined();
+    expect(manifest.action.default_title).toContain('扫描');
+  });
+
   it('does not mutate the base manifest or accept unknown targets', () => {
     const snapshot = JSON.stringify(base);
     createManifest(base, 'firefox');

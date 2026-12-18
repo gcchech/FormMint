@@ -14,6 +14,8 @@ import { loadSettings, saveSettings } from '../shared/storage';
 const modeCards = Array.from(document.querySelectorAll<HTMLElement>('.mode-card'));
 const modeInputs = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="mode"]'));
 const kindGrid = document.getElementById('kind-grid') as HTMLDivElement;
+const kindSearch = document.getElementById('kind-search') as HTMLInputElement | null;
+const kindEmpty = document.getElementById('kind-empty') as HTMLParagraphElement;
 const kindError = document.getElementById('kind-error') as HTMLParagraphElement;
 const domainInput = document.getElementById('disabled-domains') as HTMLTextAreaElement;
 const shortcutList = document.getElementById('shortcut-list') as HTMLDivElement;
@@ -86,8 +88,12 @@ function syncModeCards(): void {
 
 function renderKinds(): void {
   kindGrid.replaceChildren();
+  const query = (kindSearch?.value ?? '').trim().toLowerCase();
+  let visibleCount = 0;
   for (const kind of KIND_ORDER) {
     const meta = KIND_META[kind];
+    if (query && !String(meta.label).toLowerCase().includes(query)) continue;
+    visibleCount += 1;
     const label = document.createElement('label');
     label.className = 'kind-card';
     label.dataset.kind = kind;
@@ -134,6 +140,7 @@ function renderKinds(): void {
     input.addEventListener('change', () => onKindToggle(kind, input, label));
     kindGrid.append(label);
   }
+  kindEmpty.hidden = visibleCount > 0;
 }
 
 function onKindToggle(kind: FieldKind, input: HTMLInputElement, card: HTMLLabelElement): void {
@@ -250,6 +257,8 @@ function bindEvents(): void {
     });
   });
 
+  kindSearch?.addEventListener('input', () => renderKinds());
+
   window.addEventListener('focus', () => {
     void refreshShortcuts();
   });
@@ -259,7 +268,7 @@ function applyBrowserUi(): void {
   const flavor = getBrowserFlavor();
   if (flavor === 'firefox') {
     shortcutHint.textContent =
-      'Firefox 只允许预置少量建议快捷键（当前预置面板 Alt+S、手机 Alt+1、邮箱 Alt+2、身份证 Alt+3；Linux 上数字键被浏览器占用，对应为 Alt+Shift+1、Alt+Shift+2、Alt+Shift+3）。点击「管理快捷键」打开附加组件管理器，在齿轮菜单中选择「管理扩展快捷键」。修改后返回本页会自动刷新。';
+      'Firefox 最多只允许预置 4 个建议快捷键（当前预置整页扫描 Alt+Shift+S、面板 Alt+S、手机 Alt+1、邮箱 Alt+2；Linux 上数字键被浏览器占用，对应为 Alt+Shift+1、Alt+Shift+2）。点击「管理快捷键」打开附加组件管理器，在齿轮菜单中选择「管理扩展快捷键」。修改后返回本页会自动刷新。';
   } else if (flavor === 'safari') {
     shortcutsButton.hidden = true;
     shortcutHint.textContent =

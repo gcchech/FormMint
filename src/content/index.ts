@@ -5,18 +5,22 @@ import { inferField, type FieldContext } from '../core/inference';
 import { ext } from '../shared/browser';
 import {
   KIND_META,
+  KIND_ORDER,
   isContentMessage,
   isLongTextKind,
   type ContentMessage,
   type DataMode,
   type FieldKind,
 } from '../shared/kinds';
-import { isHostDisabled } from '../shared/settings';
+import type { FormMintBridge } from '../shared/scan';
+import { cloneDefaultSettings, isHostDisabled } from '../shared/settings';
 import { loadSettings } from '../shared/storage';
 import {
   fillElement,
+  getFieldContext,
   resolveTarget,
   undoFill,
+  type FieldElement,
   type FillSnapshot,
   type TextField,
 } from './filler';
@@ -37,6 +41,7 @@ interface PaletteState {
   selectedIndex: number;
   recommendedKind: FieldKind | null;
   context: FieldContext;
+  filterText: string;
 }
 
 interface PanelRefs {
@@ -195,6 +200,16 @@ function main(): void {
     const contextText = createElement('span', 'fm-context-text');
     contextLine.append(contextText);
 
+    const searchInput = createElement('input', 'fm-search');
+    searchInput.type = 'search';
+    searchInput.placeholder = '搜索类型…';
+    searchInput.setAttribute('aria-label', '搜索数据类型');
+    searchInput.addEventListener('input', () => {
+      if (!palette) return;
+      palette.filterText = searchInput.value;
+      applyPaletteFilter(searchInput.value);
+    });
+
     const list = createElement('div', 'fm-list');
     list.setAttribute('role', 'listbox');
     list.setAttribute('aria-label', '数据类型');
@@ -261,7 +276,7 @@ function main(): void {
     );
 
     const oldPanel = panelRefs?.panel;
-    panel.append(header, contextLine, list, footer, footnote);
+    panel.append(header, contextLine, searchInput, list, footer, footnote);
     panel.style.visibility = 'hidden';
     root.append(panel);
     oldPanel?.remove();
@@ -271,8 +286,31 @@ function main(): void {
     syncPaletteUI();
     updateContextLine();
     positionPanel();
+    if (palette.filterText) {
+      searchInput.value = palette.filterText;
+      applyPaletteFilter(palette.filterText);
+    }
     panel.style.visibility = '';
     panel.classList.add('fm-visible');
+  }
+
+  function applyPaletteFilter(query: string): void {
+    if (!palette || !panelRefs) return;
+    const current = palette;
+    const needle = query.trim().toLowerCase();
+    let firstVisible = -1;
+    current.items.forEach((item, index) => {
+      const row = panelRefs?.rows[index]?.row;
+      const hit = !needle || item.label.toLowerCase().includes(needle);
+      if (row) row.style.display = hit ? '' : 'none';
+      if (hit && firstVisible < 0) firstVisible = index;
+    });
+    if (needle && firstVisible >= 0) {
+      const currentRow = panelRefs.rows[current.selectedIndex]?.row;
+      if (!currentRow || currentRow.style.display === 'none') {
+        setSelected(firstVisible, false);
+      }
+    }
   }
 
   function updateContextLine(): void {
@@ -324,7 +362,18 @@ function main(): void {
     const current = palette;
     const count = current.items.length;
     if (count === 0) return;
-    current.selectedIndex = ((index % count) + count) % count;
+    const step = index >= current.selectedIndex ? 1 : -1;
+    let targetIndex = ((index % count) + count) % count;
+    let tries = 0;
+    while (
+      tries < count &&
+      panelRefs.rows[targetIndex]?.row &&
+      panelRefs.rows[targetIndex].row.style.display === 'none'
+    ) {
+      targetIndex = (targetIndex + step + count) % count;
+      tries += 1;
+    }
+    current.selectedIndex = targetIndex;
 
     panelRefs.rows.forEach(({ row }, i) => {
       row.setAttribute('aria-selected', i === current.selectedIndex ? 'true' : 'false');
@@ -439,26 +488,35 @@ function main(): void {
     const key = event.key;
     const withModifier = event.ctrlKey || event.metaKey || event.altKey;
 
-    if (key === 'Escape') {
+    const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+    if (path.some((node) => node instanceof Element && node.classList.contains('fm-search'))) {
+      if (key === 'Escape') {
+        swallow();
+        closePalette();
+      }
+      return;
+    }
+
+    if (!withModifier && key === 'Escape') {
       swallow();
       closePalette();
       return;
     }
 
-    if (key === 'Tab') {
+    if (!withModifier && key === 'Tab') {
       swallow();
       setPaletteMode(palette.mode === 'realistic' ? 'test' : 'realistic');
       return;
     }
 
-    if (key === 'ArrowDown' || key === 'ArrowUp') {
+    if (!withModifier && (key === 'ArrowDown' || key === 'ArrowUp')) {
       swallow();
       const delta = key === 'ArrowDown' ? 1 : -1;
       setSelected((palette.selectedIndex ?? 0) + delta);
       return;
     }
 
-    if (key === 'Enter') {
+    if (!withModifier && key === 'Enter') {
       swallow();
       fillCurrentItem();
       return;
@@ -472,9 +530,14 @@ function main(): void {
 
     if (!withModifier && /^[1-9]$/.test(key)) {
       swallow();
-      const index = Number(key) - 1;
-      if (index < palette.items.length) {
-        setSelected(index, false);
+      const visibleIndices: number[] = [];
+      palette.items.forEach((_item, index) => {
+        const row = panelRefs?.rows[index]?.row;
+        if (!row || row.style.display !== 'none') visibleIndices.push(index);
+      });
+      const position = Number(key) - 1;
+      if (position < visibleIndices.length) {
+        setSelected(visibleIndices[position], false);
         fillCurrentItem();
       }
       return;
@@ -587,6 +650,7 @@ function main(): void {
       selectedIndex: 0,
       recommendedKind,
       context: check.context,
+      filterText: '',
     };
 
     buildPanel();
@@ -630,6 +694,21 @@ function main(): void {
     sendResponse({ ok: true });
     return false;
   });
+
+  scope.__formMintApi = {
+    generate: (kind: FieldKind, options: { mode?: DataMode; multiline?: boolean } = {}) =>
+      generateValue(kind, {
+        mode: options.mode ?? 'realistic',
+        multiline: options.multiline ?? true,
+      }),
+    buildContext: (element: FieldElement) => getFieldContext(element),
+    classify: (context: FieldContext, enabledKinds?: readonly FieldKind[]) =>
+      inferField(context, enabledKinds).ranked,
+    kinds: KIND_ORDER,
+    defaults: cloneDefaultSettings,
+    readSettings: loadSettings,
+    labels: KIND_META,
+  } satisfies FormMintBridge;
 }
 
 main();

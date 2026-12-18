@@ -1,7 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
+import { KIND_ORDER } from '../../src/shared/kinds';
 
 const contentScriptPath = path.resolve('dist/content.js');
+const KIND_COUNT = KIND_ORDER.length;
 
 interface FormState {
   form: Record<string, string>;
@@ -500,4 +502,59 @@ test('扩展类型：面板识别并填入公司名称/开户行/车架号/会�
   await expect(page.locator('.fm-toast.fm-visible')).toContainText('敏感字段不会被填充');
   await expect(page.locator('.fm-panel')).toHaveCount(0);
   await expect(bankCard).toHaveValue('');
+});
+
+test('面板支持按中文类型名搜索：输入不误触发快捷键，数字键选择可见项，Esc 仅关闭面板', async ({ page }) => {
+  await openDemo(page);
+  const input = page.locator('[data-field="mobile"] input');
+  await input.click();
+  await openPicker(page);
+  const panel = page.locator('.fm-panel.fm-visible');
+  await expect(panel).toBeVisible();
+
+  const search = panel.locator('.fm-search');
+  await expect(search).toBeVisible();
+  await search.click();
+  await page.keyboard.type('学号');
+  await expect(search).toHaveValue('学号');
+  await expect(panel).toBeVisible();
+  await expect(input).toHaveValue('');
+  await expect(panel.locator('.fm-row[data-kind="studentId"]')).toBeVisible();
+  await expect(panel.locator('.fm-row[data-kind="mobile"]')).toBeHidden();
+  const visibleCount = await panel.locator('.fm-row:visible').count();
+  expect(visibleCount).toBeGreaterThan(0);
+  expect(visibleCount).toBeLessThan(KIND_COUNT);
+
+  await page.keyboard.press('Backspace');
+  await expect(search).toHaveValue('学');
+
+  await search.fill('不存在的类型名');
+  await expect(panel.locator('.fm-row:visible')).toHaveCount(0);
+  await expect(panel).toBeVisible();
+
+  await search.fill('学号');
+  const preview = await panel
+    .locator('.fm-row[data-kind="studentId"] .fm-row-value')
+    .innerText();
+  await search.blur();
+  await page.keyboard.press('1');
+  await expect(page.locator('.fm-panel')).toHaveCount(0);
+  await expect(input).toHaveValue(preview);
+  await expect(page.locator('.fm-toast.fm-visible')).toContainText('已填入学号');
+  const state = await readState(page);
+  expect(state.form.mobile).toBe(preview);
+
+  const nameInput = page.locator('#native-name');
+  await nameInput.click();
+  await openPicker(page);
+  const secondPanel = page.locator('.fm-panel.fm-visible');
+  await expect(secondPanel).toBeVisible();
+  const secondSearch = secondPanel.locator('.fm-search');
+  await secondSearch.click();
+  await page.keyboard.type('邮箱');
+  await expect(secondSearch).toHaveValue('邮箱');
+  await expect(page.locator('.fm-panel')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.fm-panel')).toHaveCount(0);
+  await expect(nameInput).toHaveValue('');
 });

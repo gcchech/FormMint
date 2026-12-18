@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "FormMint - 合成表单填充器",
   "short_name": "FormMint",
-  "version": "0.2.0",
+  "version": "0.3.1",
   "description": "为开发、测试与演示场景快速生成并填入合成表单数据，纯本地运行，优先兼容 Vue 表单。",
   "minimum_chrome_version": "116",
   "icons": {
@@ -12,7 +12,7 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "FormMint：打开合成数据面板",
+    "default_title": "FormMint：扫描整页表单控件",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
@@ -28,6 +28,10 @@
   },
   "permissions": ["storage", "activeTab", "scripting"],
   "commands": {
+    "open-scanner": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "一键扫描整页表单控件并生成推荐值"
+    },
     "open-picker": {
       "suggested_key": { "default": "Alt+S" },
       "description": "在当前输入框旁打开合成数据面板"
@@ -41,8 +45,7 @@
       "description": "直接填入邮箱"
     },
     "fill-id-card": {
-      "suggested_key": { "default": "Alt+3", "linux": "Alt+Shift+3" },
-      "description": "直接填入身份证号"
+      "description": "直接填入身份证号（可在快捷键页手动分配）"
     },
     "fill-name": {
       "description": "直接填入姓名"

@@ -31,7 +31,7 @@
             <p class="brand-sub">合成表单填充器 · 设置</p>
           </div>
         </div>
-        <span class="version" id="version">v0.2.0</span>
+        <span class="version" id="version">v0.3.1</span>
       </header>
 
       <section class="notice" aria-label="使用声明">
@@ -77,6 +77,16 @@
               关闭的类型不会出现在面板中，对应的直填快捷键也不会生效。带「长文本」标记的类型位于列表末尾，在多行文本框中打开面板时会优先推荐并按段落填入。
             </p>
           </div>
+          <input
+            type="search"
+            id="kind-search"
+            class="kind-search"
+            placeholder="搜索类型中文名（如：学号 / 学院 / 项目简介）"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="按中文名搜索数据类型"
+          />
+          <p class="inline-error" id="kind-empty" hidden>没有匹配的类型。</p>
           <div class="kind-grid" id="kind-grid"></div>
           <p class="inline-error" id="kind-error" hidden>至少保留一种数据类型。</p>
         </section>
@@ -91,9 +101,8 @@
           </div>
           <div class="shortcut-list" id="shortcut-list"></div>
           <p class="hint" id="shortcut-hint">
-            浏览器只允许预置少量建议快捷键（当前预置面板 <kbd>Alt+S</kbd>、手机 <kbd>Alt+1</kbd>、邮箱
-            <kbd>Alt+2</kbd>、身份证 <kbd>Alt+3</kbd>；Linux 上数字键被浏览器占用，对应为
-            <kbd>Alt+Shift+1</kbd>、<kbd>Alt+Shift+2</kbd>、<kbd>Alt+Shift+3</kbd>），其余请在快捷键管理页分配。修改后返回本页会自动刷新。
+            浏览器最多只允许预置 4 个建议快捷键（当前预置整页扫描 <kbd>Alt+Shift+S</kbd>、面板 <kbd>Alt+S</kbd>、手机 <kbd>Alt+1</kbd>、邮箱
+            <kbd>Alt+2</kbd>；Linux 上数字键被浏览器占用，对应为 <kbd>Alt+Shift+1</kbd>、<kbd>Alt+Shift+2</kbd>），身份证等其余命令请在快捷键管理页分配。修改后返回本页会自动刷新。
           </p>
         </section>
 
@@ -101,7 +110,7 @@
           <div class="card-head">
             <h2>禁用域名</h2>
             <p>
-              每行一个域名，例如 <code>bank.example.com</code>。填写根域名会同时匹配其子域名；匹配后不会弹出面板，也不会填入任何内容。
+              每行一个域名，例如 <code>bank.example.com</code>。填写根域名会同时匹配其子域名；匹配后不会弹出面板、扫描页面，也不会填入任何内容。
             </p>
           </div>
           <textarea
@@ -122,7 +131,7 @@
           <div class="perm-grid">
             <div class="perm"><code>storage</code><span>仅保存本页设置，不保存填入历史</span></div>
             <div class="perm"><code>activeTab</code><span>仅在触发时访问当前标签页</span></div>
-            <div class="perm"><code>scripting</code><span>按需注入单字段填充脚本</span></div>
+            <div class="perm"><code>scripting</code><span>按需注入填充与整页扫描脚本</span></div>
           </div>
           <p class="hint">不申请全站访问权限，无后端服务，无统计埋点，所有合成数据均在本地生成。</p>
         </section>

@@ -1,6 +1,6 @@
 {
   "name": "formmint",
-  "version": "0.2.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "FormMint - 为开发、测试与演示场景快速生成并填入合成表单数据的浏览器扩展（Chrome / Edge / Firefox / Safari）",
