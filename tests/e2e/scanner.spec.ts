@@ -280,7 +280,7 @@ test('整页扫描面板：枚举推荐、敏感字段保护、中文搜索、�
   await expect(panel).toBeVisible();
   await expect(panel.locator('.fm-scan-title')).toHaveText('FormMint · 表单控件识别');
   await expect(panel.locator('.fm-scan-stats')).toContainText(`共 ${results.length} 项`);
-  await expect(panel.locator('.fm-scan-stats')).toContainText('来源 1 帧');
+  await expect(panel.locator('.fm-scan-stats')).toContainText('来源 1 个');
   await expect(panel.locator('.fm-scan-row')).toHaveCount(results.length);
   await expect(page.locator('.fm-scan-badge')).toHaveCount(results.length);
 
@@ -452,7 +452,9 @@ test('页面变更增量重扫不会把扫描面板自身控件识别为表单�
 
   const panel = page.locator('.fm-scan-panel');
   await expect(panel.locator('.fm-scan-search')).toBeVisible();
-  await expect(panel.locator('.fm-scan-select')).toHaveCount(3);
+  await expect(panel.locator('.fm-scan-select')).toHaveCount(2);
+  await expect(panel.locator('.fm-scan-select[aria-label="按填入状态筛选"]')).toBeVisible();
+  await expect(panel.locator('.fm-scan-select[aria-label="按控件类型筛选"]')).toBeVisible();
 
   await page.evaluate(() => {
     const marker = document.createElement('div');
@@ -462,6 +464,8 @@ test('页面变更增量重扫不会把扫描面板自身控件识别为表单�
   const updated = await waitForFrameUpdate(page);
   expect(updated).toHaveLength(9);
   expect(updated.some((entry) => entry.css.includes('按类型中文名搜索'))).toBe(false);
-  expect(updated.some((entry) => entry.text?.includes('全部类别'))).toBe(false);
+  expect(updated.some((entry) => entry.css.includes('按填入状态筛选'))).toBe(false);
+  expect(updated.some((entry) => entry.css.includes('按控件类型筛选'))).toBe(false);
+  expect(updated.some((entry) => entry.text?.includes('全部字段'))).toBe(false);
   expect(updated.some((entry) => entry.css === '#scan-name')).toBe(true);
 });
